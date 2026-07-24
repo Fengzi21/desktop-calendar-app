@@ -1,0 +1,12 @@
+{
+  "name": "desktop-calendar",
+  "version": "1.0.0",
+  "description": "透明悬浮桌面日历 + 待办",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^43.2.0"
+  }
+}

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <div class="cal-wrap">
+      <div class="bg-image" id="bgImage"></div>
+      <div class="bg-overlay" id="bgOverlay"></div>
+      <div class="cal-content">
+        <div class="cal-header">
+          <div class="title-block">
+            <div class="title-main" id="titleMain"></div>
+            <div class="title-sub" id="titleSub"></div>
+          </div>
+          <div class="cal-nav">
+            <span class="btn" id="prevBtn">‹</span>
+            <span class="btn" id="todayBtn">今天</span>
+            <span class="btn" id="nextBtn">›</span>
+            <span class="icon-btn" id="settingsBtn" title="设置">⚙</span>
+            <span class="icon-btn" id="closeBtn" title="关闭">✕</span>
+          </div>
+        </div>
+        <div class="cal-weekdays" id="weekdaysRow"></div>
+        <div class="cal-grid" id="calGrid"></div>
+      </div>
+
+      <div class="settings-panel" id="settingsPanel">
+        <div class="settings-scroll">
+
+          <h4>背景</h4>
+          <button id="chooseBgBtn">选择背景图片…</button>
+          <button id="clearBgBtn">恢复默认背景</button>
+          <div class="row">
+            <div class="label-row"><span>背景透明度</span><span id="opacityVal"></span></div>
+            <input type="range" id="opacitySlider" min="0" max="0.9" step="0.02">
+          </div>
+
+          <h4>字体</h4>
+          <div class="row">
+            <div class="label-row"><span>字号</span><span id="fontScaleVal"></span></div>
+            <input type="range" id="fontScaleSlider" min="0.8" max="1.5" step="0.05">
+          </div>
+
+          <h4>颜色</h4>
+          <div class="color-row"><span>标题</span><input type="color" id="colorHeader"></div>
+          <div class="color-row"><span>星期栏</span><input type="color" id="colorWeekday"></div>
+          <div class="color-row"><span>周末</span><input type="color" id="colorWeekend"></div>
+          <div class="color-row"><span>日期数字</span><input type="color" id="colorDate"></div>
+          <div class="color-row"><span>农历文字</span><input type="color" id="colorLunar"></div>
+          <div class="color-row"><span>节日</span><input type="color" id="colorFestival"></div>
+          <div class="color-row"><span>节气</span><input type="color" id="colorTerm"></div>
+          <div class="color-row"><span>待办文字</span><input type="color" id="colorTodo"></div>
+
+          <h4>边框 / 间距</h4>
+          <div class="color-row"><span>边框颜色</span><input type="color" id="borderColor"></div>
+          <div class="row">
+            <div class="label-row"><span>边框透明度</span><span id="borderOpacityVal"></span></div>
+            <input type="range" id="borderOpacitySlider" min="0" max="1" step="0.02">
+          </div>
+          <div class="row">
+            <div class="label-row"><span>边框粗细</span><span id="borderWidthVal"></span></div>
+            <input type="range" id="borderWidthSlider" min="0" max="3" step="1">
+          </div>
+          <div class="row">
+            <div class="label-row"><span>格子间距</span><span id="cellGapVal"></span></div>
+            <input type="range" id="cellGapSlider" min="0" max="10" step="1">
+          </div>
+
+          <button id="resetThemeBtn">恢复默认样式</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="renderer.js"></script>
+</body>
+</html>
