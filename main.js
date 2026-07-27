@@ -1,6 +1,20 @@
-const { app, BrowserWindow, ipcMain, dialog } = require('electron')
+const { app, BrowserWindow, ipcMain, dialog, Tray, Menu, nativeImage } = require('electron')
 const path = require('path')
 const fs = require('fs')
+
+// 单实例锁：防止开机自启+手动启动导致重复运行
+const gotLock = app.requestSingleInstanceLock()
+if (!gotLock) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    if (win) {
+      if (win.isMinimized()) win.restore()
+      if (!win.isVisible()) win.show()
+      win.focus()
+    }
+  })
+}
 
 const userDataDir = app.getPath('userData')
 const configFile = path.join(userDataDir, 'calendar-config.json')
@@ -14,6 +28,11 @@ function writeJSON(file, data) {
 }
 
 let win
+let tray = null
+let isQuitting = false
+
+const iconPath = path.join(__dirname, 'assets', 'icon.png')
+const trayIconPath = path.join(__dirname, 'assets', 'tray-icon.png')
 
 function defaultTheme() {
   return {
@@ -48,6 +67,9 @@ function createWindow() {
   const config = readJSON(configFile, {})
   const { width = 900, height = 650, x, y } = config
 
+  // 开机自启动时携带 --autostart 参数，此时先隐藏窗口，只留托盘图标
+  const startHidden = process.argv.includes('--autostart')
+
   win = new BrowserWindow({
     width,
     height,
@@ -59,7 +81,9 @@ function createWindow() {
     transparent: true,
     hasShadow: true,
     resizable: true,
+    show: !startHidden,
     backgroundColor: '#00000000',
+    icon: iconPath,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -76,11 +100,89 @@ function createWindow() {
   }
   win.on('moved', persistBounds)
   win.on('resized', persistBounds)
+
+  // 点击关闭按钮/关闭窗口时，仅隐藏到系统托盘，不退出进程
+  win.on('close', (e) => {
+    if (!isQuitting) {
+      e.preventDefault()
+      win.hide()
+    }
+  })
+
+  if (process.platform === 'darwin') {
+    win.on('hide', () => { app.dock.hide() })
+    win.on('show', () => { app.dock.show() })
+    if (startHidden) app.dock.hide()
+  }
 }
 
-app.whenReady().then(createWindow)
+function buildTrayMenu() {
+  return Menu.buildFromTemplate([
+    {
+      label: '显示日历',
+      click: () => { win.show(); win.focus() }
+    },
+    { type: 'separator' },
+    {
+      label: '开机自启动',
+      type: 'checkbox',
+      checked: app.getLoginItemSettings().openAtLogin,
+      click: (item) => setAutostart(item.checked)
+    },
+    { type: 'separator' },
+    {
+      label: '退出',
+      click: () => { isQuitting = true; app.quit() }
+    }
+  ])
+}
+
+function createTray() {
+  const image = nativeImage.createFromPath(trayIconPath)
+  tray = new Tray(image.isEmpty() ? nativeImage.createFromPath(iconPath) : image)
+  tray.setToolTip('桌面日历')
+
+  // 左键：切换显示/隐藏；右键：弹出菜单（不用 setContextMenu，避免 macOS 上左键也触发菜单）
+  tray.on('click', () => {
+    if (win.isVisible()) { win.hide() } else { win.show(); win.focus() }
+  })
+  tray.on('right-click', () => {
+    tray.popUpContextMenu(buildTrayMenu())
+  })
+}
+
+function setAutostart(enabled) {
+  if (process.platform === 'darwin') {
+    // macOS: openAsHidden 让系统登录启动时不激活/弹出窗口（配合 --autostart 参数隐藏创建）
+    app.setLoginItemSettings({
+      openAtLogin: enabled,
+      openAsHidden: true,
+      args: ['--autostart']
+    })
+  } else {
+    // 打包后的 exe 直接自启；开发模式下自启的是 electron.exe，仅用于联调
+    app.setLoginItemSettings({
+      openAtLogin: enabled,
+      path: process.execPath,
+      args: app.isPackaged ? ['--autostart'] : [path.join(__dirname), '--autostart']
+    })
+  }
+  return app.getLoginItemSettings().openAtLogin
+}
+
+app.whenReady().then(() => {
+  createWindow()
+  createTray()
+})
+
+app.on('before-quit', () => { isQuitting = true })
+
+app.on('activate', () => {
+  if (win) { win.show(); win.focus() }
+})
 
 app.on('window-all-closed', () => {
+  // 关闭窗口不再退出程序（后台运行于托盘），仅在明确退出时才会走到这里
   if (process.platform !== 'darwin') app.quit()
 })
 
@@ -116,3 +218,6 @@ ipcMain.handle('choose-bg-image', async () => {
 
 ipcMain.on('close-window', () => { win.close() })
 ipcMain.on('minimize-window', () => { win.minimize() })
+
+ipcMain.handle('get-autostart', () => app.getLoginItemSettings().openAtLogin)
+ipcMain.handle('set-autostart', (e, enabled) => setAutostart(enabled))

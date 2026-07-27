@@ -7,5 +7,7 @@ contextBridge.exposeInMainWorld('api', {
   setTodos: (data) => ipcRenderer.invoke('set-todos', data),
   chooseBgImage: () => ipcRenderer.invoke('choose-bg-image'),
   closeWindow: () => ipcRenderer.send('close-window'),
-  minimizeWindow: () => ipcRenderer.send('minimize-window')
+  minimizeWindow: () => ipcRenderer.send('minimize-window'),
+  getAutostart: () => ipcRenderer.invoke('get-autostart'),
+  setAutostart: (enabled) => ipcRenderer.invoke('set-autostart', enabled)
 })

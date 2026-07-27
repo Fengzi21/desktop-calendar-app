@@ -431,6 +431,12 @@ cellGapSlider.oninput = (e) => updateTheme({ cellGap: parseFloat(e.target.value)
 
 document.getElementById('resetThemeBtn').onclick = () => updateTheme({ ...DEFAULT_THEME })
 
+const autostartCheckbox = document.getElementById('autostartCheckbox')
+autostartCheckbox.onchange = async (e) => {
+  const enabled = await window.api.setAutostart(e.target.checked)
+  autostartCheckbox.checked = enabled
+}
+
 // 点击面板外部关闭
 document.addEventListener('click', (e) => {
   if (!settingsPanel.contains(e.target) && e.target !== settingsBtn) {
@@ -446,5 +452,6 @@ async function init() {
   todosData = await window.api.getTodos()
   renderCalendar()
   setInterval(renderTitleSub, 60000)
+  autostartCheckbox.checked = await window.api.getAutostart()
 }
 init()

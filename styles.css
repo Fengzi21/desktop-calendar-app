@@ -144,7 +144,7 @@ html, body {
   border-radius: 6px;
 }
 .cal-cell:hover { background: rgba(255,255,255,0.05); }
-.cal-cell.today { background: rgba(120,170,255,0.16); box-shadow: inset 0 0 0 1px rgba(140,180,255,0.55); }
+.cal-cell.today { border-color: rgba(140,180,255,0.65); }
 .cal-cell.other-month { opacity: 0.25; }
 
 .cal-date {
@@ -156,6 +156,21 @@ html, body {
   align-items: baseline;
   gap: 5px;
   flex-shrink: 0;
+}
+.cal-date .num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.6em;
+  height: 1.6em;
+  border-radius: 50%;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.cal-cell.today .cal-date .num {
+  background: linear-gradient(135deg, #8fb4ff, #5f8dff);
+  color: #10182c;
+  font-weight: 700;
+  box-shadow: 0 0 0 3px rgba(120,170,255,0.22);
 }
 .cal-date .lunar { font-size: calc(10.5px * var(--font-scale)); font-weight: 400; color: var(--color-lunar); opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cal-date .lunar.festival { color: var(--color-festival); opacity: 1; font-weight: 500; }
@@ -228,3 +243,5 @@ html, body {
   width: 32px; height: 22px; border: none; border-radius: 5px; background: none; cursor: pointer; padding: 0;
 }
 #resetThemeBtn { margin-top: 6px; }
+.color-row input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; accent-color: #5f8dff; }
+.hint-text { font-size: 11px; opacity: 0.55; line-height: 1.5; margin: 2px 0 12px; }
