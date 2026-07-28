@@ -79,6 +79,37 @@
           <button id="resetThemeBtn">恢复默认样式</button>
         </div>
       </div>
+
+      <div class="todo-ctx" id="todoCtxMenu">
+        <div class="todo-ctx-colors">
+          <span class="ctx-color none" data-color="" title="默认颜色"></span>
+          <span class="ctx-color" data-color="#ff8a8a" style="background:#ff8a8a"></span>
+          <span class="ctx-color" data-color="#ffcf6b" style="background:#ffcf6b"></span>
+          <span class="ctx-color" data-color="#8fe3d0" style="background:#8fe3d0"></span>
+          <span class="ctx-color" data-color="#8fb4ff" style="background:#8fb4ff"></span>
+          <span class="ctx-color" data-color="#c58fff" style="background:#c58fff"></span>
+          <span class="ctx-color" data-color="#ff8fc8" style="background:#ff8fc8"></span>
+        </div>
+        <div class="todo-ctx-row">
+          <span>移动到</span>
+          <input type="date" id="ctxMoveDate" class="ctx-date-input">
+        </div>
+        <div class="todo-ctx-item" id="ctxDeleteBtn">删除待办</div>
+      </div>
+
+      <div class="day-zoom-overlay" id="dayZoomOverlay">
+        <div class="day-zoom-card">
+          <div class="day-zoom-header">
+            <div>
+              <div class="day-zoom-date" id="zoomDateMain"></div>
+              <div class="day-zoom-sub" id="zoomDateSub"></div>
+            </div>
+            <span class="day-zoom-close" id="zoomCloseBtn">×</span>
+          </div>
+          <div class="day-zoom-todos" id="zoomTodos"></div>
+          <input type="text" id="zoomAddInput" class="cal-input day-zoom-add" placeholder="添加待办，回车确认">
+        </div>
+      </div>
     </div>
   </div>
   <script src="renderer.js"></script>

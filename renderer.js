@@ -105,6 +105,30 @@ function getTermMapForYear(y) {
   return map
 }
 
+// 获取某天所处的当前节气（不要求正好是节气交替的那一天，用于常显）
+const termTimelineCache = {}
+function getCurrentTermName(date) {
+  const y = date.getFullYear()
+  if (!termTimelineCache[y]) {
+    const list = []
+    for (const yr of [y - 1, y, y + 1]) {
+      for (let n = 0; n < 24; n++) {
+        const { m, d } = getTermDate(yr, n)
+        list.push({ time: new Date(yr, m - 1, d).getTime(), name: termNames[n] })
+      }
+    }
+    list.sort((a, b) => a.time - b.time)
+    termTimelineCache[y] = list
+  }
+  const t = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+  let current = null
+  for (const item of termTimelineCache[y]) {
+    if (item.time <= t) current = item
+    else break
+  }
+  return current ? current.name : null
+}
+
 function getDayLabel(date) {
   const y = date.getFullYear(), m = date.getMonth() + 1, d = date.getDate()
   const solarKey = `${m}-${d}`
@@ -131,6 +155,8 @@ let viewDate = new Date()
 let todosData = {}
 let addingKey = null
 let editingItem = null // { key, idx } | null
+let zoomKey = null // 当前放大显示的日期 key，null 表示未打开
+let ctxTarget = null // 右键菜单当前作用的 { key, idx }
 const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日']
 
 const pad = (n) => String(n).padStart(2, '0')
@@ -168,9 +194,40 @@ function renderTitleSub() {
   let extra = ''
   if (label.type === 'festival' || label.type === 'term') {
     extra = ` <span class="hl">· ${esc(label.text)}</span>`
+  } else {
+    const term = getCurrentTermName(today)
+    if (term) extra = ` <span class="hl-term">· ${esc(term)}</span>`
   }
   document.getElementById('titleSub').innerHTML =
     `${y}年${m}月${d}日 星期${w} 农历${esc(lunar)}${extra}`
+}
+
+function buildTodosHtml(key) {
+  const todos = todosData[key] || []
+  let html = todos.map((t, idx) => {
+    const isEditing = editingItem && editingItem.key === key && editingItem.idx === idx
+    if (isEditing) {
+      return `
+        <div class="cal-todo editing" data-key="${key}" data-idx="${idx}">
+          <input class="cal-input cal-edit-input" data-key="${key}" data-idx="${idx}" value="${esc(t.text)}" autofocus />
+        </div>
+      `
+    }
+    const colorStyle = t.color ? ` style="color:${t.color}"` : ''
+    return `
+      <div class="cal-todo ${t.done ? 'done' : ''}" data-key="${key}" data-idx="${idx}">
+        <span class="drag" title="拖动排序">⋮⋮</span>
+        <span class="chk" data-action="toggle"${colorStyle}>${t.done ? '●' : '○'}</span>
+        <span class="txt" data-action="edit"${colorStyle}>${esc(t.text)}</span>
+        <span class="del" data-action="delete">×</span>
+      </div>
+    `
+  }).join('')
+
+  if (addingKey === key) {
+    html += `<input class="cal-input" data-key="${key}" autofocus />`
+  }
+  return html
 }
 
 function renderCalendar() {
@@ -192,31 +249,9 @@ function renderCalendar() {
     const key = keyOf(d)
     const isToday = keyOf(today) === key
     const isOtherMonth = d.getMonth() !== m
-    const todos = todosData[key] || []
     const label = getDayLabel(d)
     const labelClass = label.type === 'festival' ? 'festival' : (label.type === 'term' ? 'term' : '')
-
-    let todosHtml = todos.map((t, idx) => {
-      const isEditing = editingItem && editingItem.key === key && editingItem.idx === idx
-      if (isEditing) {
-        return `
-          <div class="cal-todo editing" data-key="${key}" data-idx="${idx}">
-            <input class="cal-input cal-edit-input" data-key="${key}" data-idx="${idx}" value="${esc(t.text)}" autofocus />
-          </div>
-        `
-      }
-      return `
-        <div class="cal-todo ${t.done ? 'done' : ''}" data-key="${key}" data-idx="${idx}">
-          <span class="chk" data-action="toggle">${t.done ? '●' : '○'}</span>
-          <span class="txt" data-action="edit">${esc(t.text)}</span>
-          <span class="del" data-action="delete">×</span>
-        </div>
-      `
-    }).join('')
-
-    if (addingKey === key) {
-      todosHtml += `<input class="cal-input" data-key="${key}" autofocus />`
-    }
+    const todosHtml = buildTodosHtml(key)
 
     html += `
       <div class="cal-cell ${isToday ? 'today' : ''} ${isOtherMonth ? 'other-month' : ''}" data-key="${key}">
@@ -243,45 +278,53 @@ function renderCalendar() {
           todosData = { ...todosData, [addingKey]: list }
           addingKey = null
           saveTodos()
-          renderCalendar()
+          renderAll()
         } else if (e.key === 'Escape') {
           addingKey = null
-          renderCalendar()
+          renderAll()
         }
       })
-      input.addEventListener('blur', () => { addingKey = null; renderCalendar() })
+      input.addEventListener('blur', () => { addingKey = null; renderAll() })
     }
   }
 
-  if (editingItem) {
-    const editInput = grid.querySelector('.cal-edit-input')
-    if (editInput) {
-      editInput.focus()
-      editInput.select()
-      const commit = () => {
-        const { key, idx } = editingItem
-        const val = editInput.value.trim()
-        const list = (todosData[key] || []).slice()
-        if (val) {
-          list[idx] = { ...list[idx], text: val }
-        }
-        todosData = { ...todosData, [key]: list }
-        editingItem = null
-        saveTodos()
-        renderCalendar()
-      }
-      editInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') { commit() }
-        else if (e.key === 'Escape') { editingItem = null; renderCalendar() }
-      })
-      editInput.addEventListener('blur', commit)
-    }
-  }
+  wireEditInput(grid)
+
+  if (zoomKey) renderZoomTodos()
 }
 
-document.getElementById('calGrid').addEventListener('click', (e) => {
+function wireEditInput(container) {
+  if (!editingItem) return
+  const editInput = container.querySelector('.cal-edit-input')
+  if (!editInput) return
+  editInput.focus()
+  editInput.select()
+  const commit = () => {
+    const { key, idx } = editingItem
+    const val = editInput.value.trim()
+    const list = (todosData[key] || []).slice()
+    if (val) list[idx] = { ...list[idx], text: val }
+    todosData = { ...todosData, [key]: list }
+    editingItem = null
+    saveTodos()
+    renderAll()
+  }
+  editInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { commit() }
+    else if (e.key === 'Escape') { editingItem = null; renderAll() }
+  })
+  editInput.addEventListener('blur', commit)
+}
+
+// renderAll：同时刷新小格子和（如果打开的话）放大浮层，避免两处数据不同步
+function renderAll() {
+  renderCalendar()
+}
+
+// 统一的待办点击处理：同时适配小格子和放大浮层里的待办（结构一致）
+function handleTodoAreaClick(e) {
   const addEl = e.target.closest('[data-action="add"]')
-  if (addEl) { addingKey = addEl.dataset.key; renderCalendar(); return }
+  if (addEl) { addingKey = addEl.dataset.key; renderAll(); return }
 
   const todoEl = e.target.closest('.cal-todo')
   if (todoEl) {
@@ -292,15 +335,290 @@ document.getElementById('calGrid').addEventListener('click', (e) => {
     if (action === 'toggle') {
       list[idx] = { ...list[idx], done: !list[idx].done }
       todosData = { ...todosData, [key]: list }
-      saveTodos(); renderCalendar()
+      saveTodos(); renderAll()
     } else if (action === 'delete') {
       list.splice(idx, 1)
       todosData = { ...todosData, [key]: list }
-      saveTodos(); renderCalendar()
+      saveTodos(); renderAll()
     } else if (action === 'edit') {
       editingItem = { key, idx }
-      renderCalendar()
+      renderAll()
     }
+  }
+}
+document.getElementById('calGrid').addEventListener('click', handleTodoAreaClick)
+document.getElementById('zoomTodos').addEventListener('click', handleTodoAreaClick)
+
+// ===================== 拖拽排序（手动实现，不用原生 HTML5 DnD，更可靠） =====================
+let manualDrag = null // { key, idx, ghost, offsetX, offsetY }
+
+function clearDragOverStyles() {
+  document.querySelectorAll('.cal-todo.drag-over-top, .cal-todo.drag-over-bottom').forEach((el) => {
+    el.classList.remove('drag-over-top', 'drag-over-bottom')
+  })
+  document.querySelectorAll('.cal-cell.drag-over-cell').forEach((el) => el.classList.remove('drag-over-cell'))
+}
+
+function onManualDragMove(e) {
+  if (!manualDrag) return
+  const { ghost, offsetX, offsetY } = manualDrag
+  ghost.style.left = (e.clientX - offsetX) + 'px'
+  ghost.style.top = (e.clientY - offsetY) + 'px'
+
+  ghost.style.display = 'none'
+  const elUnder = document.elementFromPoint(e.clientX, e.clientY)
+  ghost.style.display = ''
+  clearDragOverStyles()
+
+  const todoUnder = elUnder && elUnder.closest('.cal-todo')
+  if (todoUnder && !todoUnder.classList.contains('editing')) {
+    const r = todoUnder.getBoundingClientRect()
+    const before = (e.clientY - r.top) < r.height / 2
+    todoUnder.classList.add(before ? 'drag-over-top' : 'drag-over-bottom')
+    return
+  }
+  const cellUnder = elUnder && elUnder.closest('.cal-cell')
+  if (cellUnder) cellUnder.classList.add('drag-over-cell')
+}
+
+function onManualDragEnd(e) {
+  document.removeEventListener('pointermove', onManualDragMove)
+  if (!manualDrag) return
+  const { key: srcKey, idx: srcIdx, ghost } = manualDrag
+  ghost.remove()
+  document.querySelectorAll('.cal-todo.dragging').forEach((el) => el.classList.remove('dragging'))
+
+  ghost.style.display = 'none'
+  const elUnder = document.elementFromPoint(e.clientX, e.clientY)
+  const todoUnder = elUnder && elUnder.closest('.cal-todo')
+  const cellUnder = elUnder && elUnder.closest('.cal-cell')
+  clearDragOverStyles()
+  manualDrag = null
+  if (!cellUnder) return
+
+  moveTodo(srcKey, srcIdx, cellUnder.dataset.key, todoUnder)
+}
+
+function moveTodo(srcKey, srcIdx, targetKey, todoUnderEl) {
+  const sourceList = (todosData[srcKey] || []).slice()
+  const [moved] = sourceList.splice(srcIdx, 1)
+  if (!moved) return
+
+  const sameDay = targetKey === srcKey
+  let targetIdx
+  if (todoUnderEl && !todoUnderEl.classList.contains('editing')) {
+    let idx = parseInt(todoUnderEl.dataset.idx, 10)
+    const before = todoUnderEl.classList.contains('drag-over-top')
+    if (sameDay && srcIdx < idx) idx -= 1
+    targetIdx = before ? idx : idx + 1
+  } else {
+    targetIdx = sameDay ? sourceList.length : (todosData[targetKey] || []).length
+  }
+
+  if (sameDay) {
+    sourceList.splice(targetIdx, 0, moved)
+    todosData = { ...todosData, [targetKey]: sourceList }
+  } else {
+    const destList = (todosData[targetKey] || []).slice()
+    destList.splice(targetIdx, 0, moved)
+    todosData = { ...todosData, [srcKey]: sourceList, [targetKey]: destList }
+  }
+  saveTodos()
+  renderAll()
+}
+
+document.addEventListener('pointerdown', (e) => {
+  const handle = e.target.closest('.drag')
+  if (!handle) return
+  const todoEl = handle.closest('.cal-todo')
+  if (!todoEl || todoEl.classList.contains('editing')) return
+  e.preventDefault()
+
+  const rect = todoEl.getBoundingClientRect()
+  const ghost = todoEl.cloneNode(true)
+  ghost.classList.add('drag-ghost')
+  ghost.style.width = rect.width + 'px'
+  ghost.style.left = rect.left + 'px'
+  ghost.style.top = rect.top + 'px'
+  document.body.appendChild(ghost)
+
+  manualDrag = {
+    key: todoEl.dataset.key,
+    idx: parseInt(todoEl.dataset.idx, 10),
+    ghost,
+    offsetX: e.clientX - rect.left,
+    offsetY: e.clientY - rect.top
+  }
+  todoEl.classList.add('dragging')
+
+  document.addEventListener('pointermove', onManualDragMove)
+  document.addEventListener('pointerup', onManualDragEnd, { once: true })
+})
+
+// ===================== 右键菜单：改颜色 / 移动到其他日期 / 删除 =====================
+const todoCtxMenu = document.getElementById('todoCtxMenu')
+const ctxMoveDate = document.getElementById('ctxMoveDate')
+
+function openCtxMenu(x, y) {
+  todoCtxMenu.style.left = Math.min(x, window.innerWidth - 200) + 'px'
+  todoCtxMenu.style.top = Math.min(y, window.innerHeight - 140) + 'px'
+  todoCtxMenu.classList.add('open')
+}
+function closeCtxMenu() { todoCtxMenu.classList.remove('open'); ctxTarget = null }
+
+function handleTodoContextMenu(e) {
+  const todoEl = e.target.closest('.cal-todo')
+  if (!todoEl || todoEl.classList.contains('editing')) return
+  e.preventDefault()
+  ctxTarget = { key: todoEl.dataset.key, idx: parseInt(todoEl.dataset.idx, 10) }
+  ctxMoveDate.value = ctxTarget.key
+  openCtxMenu(e.clientX, e.clientY)
+}
+document.getElementById('calGrid').addEventListener('contextmenu', handleTodoContextMenu)
+document.getElementById('zoomTodos').addEventListener('contextmenu', handleTodoContextMenu)
+
+document.addEventListener('click', (e) => {
+  if (todoCtxMenu.classList.contains('open') && !todoCtxMenu.contains(e.target)) closeCtxMenu()
+})
+
+todoCtxMenu.querySelectorAll('.ctx-color').forEach((el) => {
+  el.onclick = () => {
+    if (!ctxTarget) return
+    const list = (todosData[ctxTarget.key] || []).slice()
+    list[ctxTarget.idx] = { ...list[ctxTarget.idx], color: el.dataset.color || null }
+    todosData = { ...todosData, [ctxTarget.key]: list }
+    saveTodos(); renderAll()
+    closeCtxMenu()
+  }
+})
+
+ctxMoveDate.onchange = () => {
+  if (!ctxTarget) return
+  const newKey = ctxMoveDate.value
+  if (newKey && newKey !== ctxTarget.key) {
+    const sourceList = (todosData[ctxTarget.key] || []).slice()
+    const [moved] = sourceList.splice(ctxTarget.idx, 1)
+    if (moved) {
+      const destList = (todosData[newKey] || []).slice()
+      destList.push(moved)
+      todosData = { ...todosData, [ctxTarget.key]: sourceList, [newKey]: destList }
+      saveTodos()
+      const [ny, nm] = newKey.split('-').map(Number)
+      if (ny !== viewDate.getFullYear() || nm - 1 !== viewDate.getMonth()) {
+        viewDate = new Date(ny, nm - 1, 1)
+      }
+      renderAll()
+    }
+  }
+  closeCtxMenu()
+}
+
+document.getElementById('ctxDeleteBtn').onclick = () => {
+  if (!ctxTarget) return
+  const list = (todosData[ctxTarget.key] || []).slice()
+  list.splice(ctxTarget.idx, 1)
+  todosData = { ...todosData, [ctxTarget.key]: list }
+  saveTodos(); renderAll()
+  closeCtxMenu()
+}
+
+// ===================== 双击日期格子：放大浮动显示 =====================
+const dayZoomOverlay = document.getElementById('dayZoomOverlay')
+const zoomTodosEl = document.getElementById('zoomTodos')
+const zoomAddInput = document.getElementById('zoomAddInput')
+
+function renderZoomHeader() {
+  if (!zoomKey) return
+  const [yy, mm, dd] = zoomKey.split('-').map(Number)
+  const d = new Date(yy, mm - 1, dd)
+  const w = CN_WEEKDAY[d.getDay()]
+  const lunar = getLunarFull(d)
+  const label = getDayLabel(d)
+  let extra = ''
+  if (label.type === 'festival' || label.type === 'term') {
+    extra = ` · ${esc(label.text)}`
+  } else {
+    const term = getCurrentTermName(d)
+    if (term) extra = ` · ${term}`
+  }
+  document.getElementById('zoomDateMain').textContent = `${mm}月${dd}日`
+  document.getElementById('zoomDateSub').textContent = `星期${w} 农历${lunar}${extra}`
+}
+
+function renderZoomTodos() {
+  if (!zoomKey) return
+  zoomTodosEl.innerHTML = buildTodosHtml(zoomKey)
+  wireEditInput(zoomTodosEl)
+}
+
+function openZoom(key, cellEl) {
+  zoomKey = key
+  renderZoomHeader()
+  renderZoomTodos()
+  zoomAddInput.value = ''
+  dayZoomOverlay.classList.add('open')
+
+  const card = dayZoomOverlay.querySelector('.day-zoom-card')
+  card.style.transition = 'none'
+  card.style.transform = 'none'
+  card.style.opacity = '1'
+
+  if (cellEl) {
+    const from = cellEl.getBoundingClientRect()
+    const to = card.getBoundingClientRect()
+    const scaleX = from.width / to.width
+    const scaleY = from.height / to.height
+    const dx = (from.left + from.width / 2) - (to.left + to.width / 2)
+    const dy = (from.top + from.height / 2) - (to.top + to.height / 2)
+    card.style.transform = `translate(${dx}px, ${dy}px) scale(${scaleX}, ${scaleY})`
+    card.style.opacity = '0.5'
+    // 强制回流，确保起始状态生效后再过渡到目标状态
+    // eslint-disable-next-line no-unused-expressions
+    card.offsetHeight
+    card.style.transition = 'transform 0.22s cubic-bezier(.2,.85,.3,1), opacity 0.16s ease'
+    requestAnimationFrame(() => {
+      card.style.transform = 'translate(0, 0) scale(1, 1)'
+      card.style.opacity = '1'
+    })
+  }
+}
+function closeZoom() {
+  const card = dayZoomOverlay.querySelector('.day-zoom-card')
+  card.style.transition = 'transform 0.15s ease-in, opacity 0.15s ease-in'
+  card.style.transform = 'scale(0.94)'
+  card.style.opacity = '0'
+  setTimeout(() => {
+    zoomKey = null
+    dayZoomOverlay.classList.remove('open')
+    card.style.transition = 'none'
+    card.style.transform = 'none'
+    card.style.opacity = '1'
+  }, 150)
+}
+
+document.getElementById('calGrid').addEventListener('dblclick', (e) => {
+  if (e.target.closest('input') || e.target.closest('.cal-todo') || e.target.closest('.cal-add')) return
+  const cellEl = e.target.closest('.cal-cell')
+  if (!cellEl) return
+  openZoom(cellEl.dataset.key, cellEl)
+})
+
+document.getElementById('zoomCloseBtn').onclick = closeZoom
+dayZoomOverlay.addEventListener('click', (e) => { if (e.target === dayZoomOverlay) closeZoom() })
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && zoomKey && document.activeElement.tagName !== 'INPUT') closeZoom()
+})
+
+zoomAddInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && zoomAddInput.value.trim() && zoomKey) {
+    const list = (todosData[zoomKey] || []).slice()
+    list.push({ text: zoomAddInput.value.trim(), done: false })
+    todosData = { ...todosData, [zoomKey]: list }
+    zoomAddInput.value = ''
+    saveTodos()
+    renderAll()
+  } else if (e.key === 'Escape') {
+    zoomAddInput.blur()
   }
 })
 
