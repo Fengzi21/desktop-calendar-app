@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('api', {
   getConfig: () => ipcRenderer.invoke('get-config'),
   setConfig: (partial) => ipcRenderer.invoke('set-config', partial),
   getTodos: () => ipcRenderer.invoke('get-todos'),
+  getHolidays: () => ipcRenderer.invoke('get-holidays'),
   setTodos: (data) => ipcRenderer.invoke('set-todos', data),
   chooseBgImage: () => ipcRenderer.invoke('choose-bg-image'),
   closeWindow: () => ipcRenderer.send('close-window'),

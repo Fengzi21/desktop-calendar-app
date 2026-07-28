@@ -18,6 +18,7 @@ html, body {
   --color-lunar: #aebadd;
   --color-festival: #ffcf6b;
   --color-term: #8fe3d0;
+  --color-holiday: #ff7a7a;
   --color-todo: #eef1fb;
   --border-color: rgba(159,191,255,0.18);
   --border-width: 1px;
@@ -91,6 +92,7 @@ html, body {
 }
 .title-sub .hl { color: var(--color-festival); font-weight: 500; }
 .title-sub .hl-term { color: var(--color-term); font-weight: 500; }
+.title-sub .hl-holiday { color: var(--color-holiday); font-weight: 600; }
 
 .cal-nav { display: flex; align-items: center; gap: 8px; margin-left: auto; -webkit-app-region: no-drag; position: relative; z-index: 3; }
 .cal-nav .btn {
@@ -176,6 +178,19 @@ html, body {
 .cal-date .lunar { font-size: calc(10.5px * var(--font-scale)); font-weight: 400; color: var(--color-lunar); opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cal-date .lunar.festival { color: var(--color-festival); opacity: 1; font-weight: 500; }
 .cal-date .lunar.term { color: var(--color-term); opacity: 1; font-weight: 500; }
+.cal-cell { position: relative; }
+.holiday-badge {
+  position: absolute;
+  top: 4px; right: 6px;
+  font-size: calc(9.5px * var(--font-scale));
+  line-height: 1;
+  color: var(--color-holiday);
+  border: 1px solid var(--color-holiday);
+  border-radius: 3px;
+  padding: 1px 2px;
+  opacity: 0.9;
+  pointer-events: none;
+}
 .cal-date .spacer { flex: 1; }
 .cal-add {
   font-size: calc(13px * var(--font-scale));

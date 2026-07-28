@@ -19,12 +19,24 @@ if (!gotLock) {
 const userDataDir = app.getPath('userData')
 const configFile = path.join(userDataDir, 'calendar-config.json')
 const todosFile = path.join(userDataDir, 'calendar-todos.json')
+// 法定节假日数据：随应用一起分发，用户可以直接编辑这个文件来维护（不放在 userData 里）
+const holidaysFile = path.join(__dirname, 'data', 'holidays.json')
 
 function readJSON(file, fallback) {
   try { return JSON.parse(fs.readFileSync(file, 'utf-8')) } catch (e) { return fallback }
 }
 function writeJSON(file, data) {
   fs.writeFileSync(file, JSON.stringify(data))
+}
+
+// 把按年份分组的 { "2026": { "2026-01-01": {...} } } 结构展开成 { "2026-01-01": {...} } 方便直接按日期查
+function loadHolidays() {
+  const raw = readJSON(holidaysFile, {})
+  const flat = {}
+  for (const y in raw) {
+    Object.assign(flat, raw[y])
+  }
+  return flat
 }
 
 let win
@@ -201,6 +213,7 @@ ipcMain.handle('set-config', (e, partial) => {
 })
 
 ipcMain.handle('get-todos', () => readJSON(todosFile, {}))
+ipcMain.handle('get-holidays', () => loadHolidays())
 
 ipcMain.handle('set-todos', (e, data) => {
   writeJSON(todosFile, data)

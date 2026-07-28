@@ -16,7 +16,9 @@
       "renderer.js",
       "index.html",
       "styles.css",
-      "assets/**/*"
+      "assets/**/*",
+      "vendor/**/*",
+      "data/**/*"
     ],
     "mac": {
       "target": "dmg",
