@@ -308,7 +308,8 @@ html, body {
   padding: 6px 6px; border-radius: 6px; font-size: 12px; cursor: pointer;
 }
 .overview-item:hover { background: rgba(255,255,255,0.07); }
-.overview-item .overview-date { flex-shrink: 0; opacity: 0.55; font-size: 11px; width: 34px; }
+.overview-item .overview-date { flex-shrink: 0; opacity: 0.55; font-size: 11px; width: 62px; white-space: nowrap; }
+.overview-item .overview-date.due { color: var(--color-term); opacity: 0.9; }
 .overview-item .chk { cursor: pointer; flex-shrink: 0; opacity: 0.6; }
 .overview-item .chk:hover { opacity: 1; }
 .overview-item .overview-text { flex: 1; word-break: break-all; }
@@ -363,6 +364,13 @@ html, body {
   background: rgba(255,255,255,0.1); border: none; border-radius: 5px; color: white;
   font-size: 11px; padding: 3px 5px; color-scheme: dark; flex: 1;
 }
+.ctx-clear-due { cursor: pointer; opacity: 0.5; padding: 0 4px; font-size: 13px; flex-shrink: 0; }
+.ctx-clear-due:hover { opacity: 1; }
+.due-tag {
+  flex-shrink: 0; font-size: 9.5px; opacity: 0.6; padding: 0 4px;
+  border: 1px solid currentColor; border-radius: 3px; white-space: nowrap;
+}
+.cal-todo.overdue .due-tag { color: var(--color-holiday); opacity: 0.9; }
 .todo-ctx-item {
   font-size: 12px; padding: 6px 4px; border-radius: 5px; cursor: pointer; opacity: 0.85;
 }

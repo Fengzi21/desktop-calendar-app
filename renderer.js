@@ -107,12 +107,13 @@ function renderTitleSub() {
     if (term) extra = ` <span class="hl-term">· ${esc(term)}</span>`
   }
   document.getElementById('titleSub').innerHTML =
-    `${y}年${m}月${d}日 星期${w} 农历${esc(lunar)}${extra}`
+    `${y} 年 ${m} 月 ${d} 日 星期${w} 农历${esc(lunar)}${extra}`
 }
 
 function buildTodosHtml(key) {
   const todos = todosData[key] || []
-  const isPastDay = key < keyOf(new Date())
+  const todayKey = keyOf(new Date())
+  const isPastDay = key < todayKey
   let html = todos.map((t, idx) => {
     const isEditing = editingItem && editingItem.key === key && editingItem.idx === idx
     if (isEditing) {
@@ -123,12 +124,15 @@ function buildTodosHtml(key) {
       `
     }
     const colorStyle = t.color ? ` style="color:${t.color}"` : ''
-    const overdue = isPastDay && !t.done
+    // 有设置截止日的，以截止日判断是否过期；没设置的，退回用所在格子的日期兜底判断
+    const overdue = !t.done && (t.dueDate ? t.dueDate < todayKey : isPastDay)
+    const dueTag = t.dueDate ? `<span class="due-tag">${t.dueDate.slice(5)} 截止</span>` : ''
     return `
       <div class="cal-todo ${t.done ? 'done' : ''} ${overdue ? 'overdue' : ''}" data-key="${key}" data-idx="${idx}">
         <span class="drag" title="拖动排序">⋮⋮</span>
         <span class="chk" data-action="toggle"${colorStyle}>${t.done ? '●' : '○'}</span>
         <span class="txt" data-action="edit"${colorStyle}>${esc(t.text)}</span>
+        ${dueTag}
         <span class="del" data-action="delete">×</span>
       </div>
     `
@@ -384,6 +388,8 @@ document.addEventListener('pointerdown', (e) => {
 // ===================== 右键菜单：改颜色 / 移动到其他日期 / 删除 =====================
 const todoCtxMenu = document.getElementById('todoCtxMenu')
 const ctxMoveDate = document.getElementById('ctxMoveDate')
+const ctxDueDate = document.getElementById('ctxDueDate')
+const ctxClearDueBtn = document.getElementById('ctxClearDueBtn')
 
 function openCtxMenu(x, y) {
   todoCtxMenu.style.left = Math.min(x, window.innerWidth - 200) + 'px'
@@ -398,6 +404,8 @@ function handleTodoContextMenu(e) {
   e.preventDefault()
   ctxTarget = { key: todoEl.dataset.key, idx: parseInt(todoEl.dataset.idx, 10) }
   ctxMoveDate.value = ctxTarget.key
+  const t = (todosData[ctxTarget.key] || [])[ctxTarget.idx]
+  ctxDueDate.value = (t && t.dueDate) || ''
   openCtxMenu(e.clientX, e.clientY)
 }
 document.getElementById('calGrid').addEventListener('contextmenu', handleTodoContextMenu)
@@ -439,6 +447,25 @@ ctxMoveDate.onchange = () => {
   closeCtxMenu()
 }
 
+ctxDueDate.onchange = () => {
+  if (!ctxTarget) return
+  const list = (todosData[ctxTarget.key] || []).slice()
+  list[ctxTarget.idx] = { ...list[ctxTarget.idx], dueDate: ctxDueDate.value || null }
+  todosData = { ...todosData, [ctxTarget.key]: list }
+  saveTodos(); renderAll()
+  closeCtxMenu()
+}
+
+ctxClearDueBtn.onclick = () => {
+  if (!ctxTarget) return
+  const list = (todosData[ctxTarget.key] || []).slice()
+  list[ctxTarget.idx] = { ...list[ctxTarget.idx], dueDate: null }
+  todosData = { ...todosData, [ctxTarget.key]: list }
+  ctxDueDate.value = ''
+  saveTodos(); renderAll()
+  closeCtxMenu()
+}
+
 document.getElementById('ctxDeleteBtn').onclick = () => {
   if (!ctxTarget) return
   const list = (todosData[ctxTarget.key] || []).slice()
@@ -471,7 +498,7 @@ function renderZoomHeader() {
     const term = getCurrentTermName(d)
     if (term) extra = ` · ${term}`
   }
-  document.getElementById('zoomDateMain').textContent = `${mm}月${dd}日`
+  document.getElementById('zoomDateMain').textContent = `${mm} 月 ${dd} 日`
   document.getElementById('zoomDateSub').textContent = `星期${w} 农历${lunar}${extra}`
 }
 
@@ -699,10 +726,13 @@ function renderOverview() {
   const items = []
   for (const key in todosData) {
     (todosData[key] || []).forEach((t, idx) => {
-      if (!t.done) items.push({ key, idx, text: t.text, color: t.color, overdue: key < todayKey })
+      if (t.done) return
+      const overdue = t.dueDate ? t.dueDate < todayKey : key < todayKey
+      const sortKey = t.dueDate || key
+      items.push({ key, idx, text: t.text, color: t.color, dueDate: t.dueDate || null, overdue, sortKey })
     })
   }
-  items.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+  items.sort((a, b) => (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0))
 
   if (!items.length) {
     overviewList.innerHTML = '<div class="overview-empty">暂时没有未完成的待办 🎉</div>'
@@ -710,11 +740,13 @@ function renderOverview() {
   }
 
   overviewList.innerHTML = items.map((it) => {
-    const [, m, d] = it.key.split('-')
     const colorStyle = it.color ? ` style="color:${it.color}"` : ''
+    const dateLabel = it.dueDate
+      ? `<span class="overview-date due">截止 ${it.dueDate.slice(5)}</span>`
+      : `<span class="overview-date">${it.key.slice(5)}</span>`
     return `
       <div class="overview-item ${it.overdue ? 'overdue' : ''}" data-key="${it.key}" data-idx="${it.idx}">
-        <span class="overview-date">${m}-${d}</span>
+        ${dateLabel}
         <span class="chk" data-action="toggle"${colorStyle}>○</span>
         <span class="overview-text"${colorStyle}>${esc(it.text)}</span>
       </div>
@@ -729,6 +761,11 @@ overviewBtn.onclick = () => {
 document.getElementById('overviewCloseBtn').onclick = () => overviewPanel.classList.remove('open')
 
 overviewList.addEventListener('click', (e) => {
+  // 阻止冒泡到 document：点击后列表内容会被重新渲染替换掉，原来的
+  // e.target 元素会脱离 DOM，如果冒泡到 document 的“点击面板外部关闭”
+  // 判断那里，会被误判为“点在了面板外面”，导致面板跟着被关掉。
+  e.stopPropagation()
+
   const itemEl = e.target.closest('.overview-item')
   if (!itemEl) return
   const key = itemEl.dataset.key

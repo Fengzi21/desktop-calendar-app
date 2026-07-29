@@ -56,7 +56,12 @@ function loadHolidays() {
 
   try {
     const now = new Date().getFullYear()
-    const years = new Set([now - 1, now, now + 1, ...Object.keys(raw).map(Number)].filter((y) => !isNaN(y)))
+    // lunar-javascript 的官方节假日数据大约从 2004 年开始，这里把库支持的完整区间都预先算好，
+    // 而不是只算「今年前后一年」，避免翻看往年历史日期时看不到"休"标注。
+    const minYear = 2004
+    const maxYear = Math.max(now + 2, ...Object.keys(raw).map(Number).filter((y) => !isNaN(y)))
+    const years = []
+    for (let y = minYear; y <= maxYear; y++) years.push(y)
     for (const y of years) {
       for (let m = 1; m <= 12; m++) {
         const daysInMonth = new Date(y, m, 0).getDate()
