@@ -131,8 +131,8 @@ function buildTodosHtml(key) {
 }
 
 function renderWeekdays() {
-  const days = ['一', '二', '三', '四', '五', '六', '日']
-  const html = days.map((d, i) => `<span class="${i >= 5 ? 'weekend' : ''}">${d}</span>`).join('')
+  const days = ['日', '一', '二', '三', '四', '五', '六']
+  const html = days.map((d, i) => `<span class="${i === 0 || i === 6 ? 'weekend' : ''}">${d}</span>`).join('')
   document.getElementById('weekdaysRow').innerHTML = html
 }
 
@@ -140,11 +140,11 @@ function renderCalendar() {
   const today = new Date()
   const y = viewDate.getFullYear()
   const m = viewDate.getMonth()
-  document.getElementById('titleMain').textContent = `${y}年${m + 1}月`
+  document.getElementById('titleMain').textContent = `${y} 年 ${m + 1} 月`
   renderTitleSub()
 
   const firstDay = new Date(y, m, 1)
-  const startOffset = (firstDay.getDay() + 6) % 7
+  const startOffset = firstDay.getDay()
   const gridStart = new Date(y, m, 1 - startOffset)
 
   const grid = document.getElementById('calGrid')
@@ -196,7 +196,12 @@ function renderCalendar() {
     }
   }
 
-  wireEditInput(grid)
+  // 放大卡片打开时，编辑操作只应该发生在放大卡片里；
+  // 如果小格子这边也去 focus 一次同一个输入框，会跟放大卡片抢焦点，
+  // 互相触发 blur -> 自动提交 -> 立刻退出编辑，导致「点了没反应」。
+  if (editingItem && !zoomKey) {
+    wireEditInput(grid)
+  }
 
   if (zoomKey) renderZoomTodos()
 }
