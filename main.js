@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, Tray, Menu, nativeImage } = require('electron')
+const { app, BrowserWindow, ipcMain, dialog, Tray, Menu, nativeImage, screen } = require('electron')
 const path = require('path')
 const fs = require('fs')
 
@@ -21,18 +21,58 @@ const configFile = path.join(userDataDir, 'calendar-config.json')
 const todosFile = path.join(userDataDir, 'calendar-todos.json')
 // 法定节假日数据：随应用一起分发，用户可以直接编辑这个文件来维护（不放在 userData 里）
 const holidaysFile = path.join(__dirname, 'data', 'holidays.json')
+const { HolidayUtil } = require(path.join(__dirname, 'vendor', 'lunar.js'))
 
 function readJSON(file, fallback) {
-  try { return JSON.parse(fs.readFileSync(file, 'utf-8')) } catch (e) { return fallback }
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf-8'))
+  } catch (e) {
+    // 正式文件读取/解析失败时，尝试用上一次的备份文件恢复，避免直接清空数据
+    try { return JSON.parse(fs.readFileSync(file + '.bak', 'utf-8')) } catch (e2) { return fallback }
+  }
 }
+
+// 原子写入：先写到临时文件，成功后再 rename 覆盖正式文件；
+// 正式文件如果已存在，顺手保留一份 .bak，防止写入失败/程序崩溃导致数据损坏丢失。
 function writeJSON(file, data) {
-  fs.writeFileSync(file, JSON.stringify(data))
+  const tmpFile = file + '.tmp'
+  const bakFile = file + '.bak'
+  try {
+    fs.writeFileSync(tmpFile, JSON.stringify(data))
+    if (fs.existsSync(file)) {
+      try { fs.copyFileSync(file, bakFile) } catch (e) { /* 备份失败不影响主流程 */ }
+    }
+    fs.renameSync(tmpFile, file)
+  } catch (e) {
+    console.error('写入文件失败:', file, e)
+  }
 }
 
 // 把按年份分组的 { "2026": { "2026-01-01": {...} } } 结构展开成 { "2026-01-01": {...} } 方便直接按日期查
+// 优先级：lunar-javascript 库自带的官方节假日数据做兜底，手动维护的 holidays.json 覆盖它（以你自己填的为准）
 function loadHolidays() {
   const raw = readJSON(holidaysFile, {})
   const flat = {}
+
+  try {
+    const now = new Date().getFullYear()
+    const years = new Set([now - 1, now, now + 1, ...Object.keys(raw).map(Number)].filter((y) => !isNaN(y)))
+    for (const y of years) {
+      for (let m = 1; m <= 12; m++) {
+        const daysInMonth = new Date(y, m, 0).getDate()
+        for (let d = 1; d <= daysInMonth; d++) {
+          const h = HolidayUtil.getHoliday(y, m, d)
+          if (h && !h.isWork()) {
+            const key = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+            flat[key] = { holiday: true, name: h.getName() }
+          }
+        }
+      }
+    }
+  } catch (e) {
+    console.error('加载节假日库兜底数据失败:', e)
+  }
+
   for (const y in raw) {
     Object.assign(flat, raw[y])
   }
@@ -77,7 +117,19 @@ function ensureDefaultConfig() {
 function createWindow() {
   ensureDefaultConfig()
   const config = readJSON(configFile, {})
-  const { width = 900, height = 650, x, y } = config
+  let { width = 900, height = 650, x, y } = config
+
+  // 保存的窗口位置可能来自另一块显示器/另一个分辨率，如果现在完全不在任何屏幕范围内，
+  // 就丢弃 x/y，让 Electron 用默认方式居中显示，避免窗口开到屏幕外找不到。
+  if (typeof x === 'number' && typeof y === 'number') {
+    const fitsAnyDisplay = screen.getAllDisplays().some((d) => {
+      const b = d.bounds
+      return x + width > b.x && x < b.x + b.width && y + height > b.y && y < b.y + b.height
+    })
+    if (!fitsAnyDisplay) { x = undefined; y = undefined }
+  } else {
+    x = undefined; y = undefined
+  }
 
   // 开机自启动时携带 --autostart 参数，此时先隐藏窗口，只留托盘图标
   const startHidden = process.argv.includes('--autostart')

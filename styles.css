@@ -252,6 +252,8 @@ html, body {
 .cal-todo .txt:hover { text-decoration: underline dotted; }
 .cal-todo.editing { padding: 0; }
 .cal-todo.done { opacity: 0.4; text-decoration: line-through; }
+.cal-todo.overdue { box-shadow: inset 2px 0 0 0 var(--color-holiday); padding-left: 4px; margin-left: -4px; }
+.cal-todo.overdue .txt { color: var(--color-holiday); opacity: 0.9; }
 .cal-todo .del { opacity: 0; padding: 0 3px; flex-shrink: 0; }
 .cal-todo:hover .del { opacity: 0.6; }
 .cal-todo .del:hover { opacity: 1 !important; }
@@ -277,6 +279,40 @@ html, body {
 }
 .settings-panel.open { display: block; }
 .settings-scroll { max-height: 100%; overflow-y: auto; padding: 14px; }
+
+/* 全部未完成待办总览 */
+.overview-panel {
+  position: absolute;
+  top: 46px; right: 14px;
+  width: 260px;
+  max-height: calc(100% - 70px);
+  background: rgba(15,17,28,0.96);
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 10px;
+  z-index: 10;
+  display: none;
+  flex-direction: column;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  -webkit-app-region: no-drag;
+}
+.overview-panel.open { display: flex; }
+.overview-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 14px; font-size: 13px; font-weight: 600; color: var(--color-header);
+  border-bottom: 1px solid rgba(255,255,255,0.08); flex-shrink: 0;
+}
+.overview-list { overflow-y: auto; padding: 6px 8px; }
+.overview-empty { padding: 20px 10px; text-align: center; font-size: 12px; opacity: 0.5; }
+.overview-item {
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px 6px; border-radius: 6px; font-size: 12px; cursor: pointer;
+}
+.overview-item:hover { background: rgba(255,255,255,0.07); }
+.overview-item .overview-date { flex-shrink: 0; opacity: 0.55; font-size: 11px; width: 34px; }
+.overview-item .chk { cursor: pointer; flex-shrink: 0; opacity: 0.6; }
+.overview-item .chk:hover { opacity: 1; }
+.overview-item .overview-text { flex: 1; word-break: break-all; }
+.overview-item.overdue .overview-date { color: var(--color-holiday); opacity: 0.9; }
 .settings-panel h4 { margin: 14px 0 8px; font-size: 11px; opacity: 0.55; font-weight: 600; letter-spacing: 0.5px; }
 .settings-panel h4:first-child { margin-top: 0; }
 .settings-panel .row { margin-bottom: 10px; }
@@ -331,6 +367,7 @@ html, body {
   font-size: 12px; padding: 6px 4px; border-radius: 5px; cursor: pointer; opacity: 0.85;
 }
 .todo-ctx-item:hover { background: rgba(255,80,80,0.18); opacity: 1; }
+.todo-ctx-item.ctx-cancel:hover { background: rgba(255,255,255,0.12); }
 
 /* 日期放大浮层 */
 .day-zoom-overlay {

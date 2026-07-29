@@ -12,9 +12,17 @@ function keyOf(d) {
   return `${y}-${m}-${day}`
 }
 
-function saveTodos() {
-  window.api.setTodos(todosData)
+function debounce(fn, wait) {
+  let timer = null
+  return function (...args) {
+    clearTimeout(timer)
+    timer = setTimeout(() => fn.apply(this, args), wait)
+  }
 }
+
+const saveTodos = debounce(() => {
+  window.api.setTodos(todosData)
+}, 300)
 
 let viewDate = new Date()
 let todosData = {}
@@ -104,6 +112,7 @@ function renderTitleSub() {
 
 function buildTodosHtml(key) {
   const todos = todosData[key] || []
+  const isPastDay = key < keyOf(new Date())
   let html = todos.map((t, idx) => {
     const isEditing = editingItem && editingItem.key === key && editingItem.idx === idx
     if (isEditing) {
@@ -114,8 +123,9 @@ function buildTodosHtml(key) {
       `
     }
     const colorStyle = t.color ? ` style="color:${t.color}"` : ''
+    const overdue = isPastDay && !t.done
     return `
-      <div class="cal-todo ${t.done ? 'done' : ''}" data-key="${key}" data-idx="${idx}">
+      <div class="cal-todo ${t.done ? 'done' : ''} ${overdue ? 'overdue' : ''}" data-key="${key}" data-idx="${idx}">
         <span class="drag" title="拖动排序">⋮⋮</span>
         <span class="chk" data-action="toggle"${colorStyle}>${t.done ? '●' : '○'}</span>
         <span class="txt" data-action="edit"${colorStyle}>${esc(t.text)}</span>
@@ -232,6 +242,9 @@ function wireEditInput(container) {
 // renderAll：同时刷新小格子和（如果打开的话）放大浮层，避免两处数据不同步
 function renderAll() {
   renderCalendar()
+  if (overviewPanel.classList.contains('open')) {
+    renderOverview()
+  }
 }
 
 // 统一的待办点击处理：同时适配小格子和放大浮层里的待办（结构一致）
@@ -434,6 +447,7 @@ document.getElementById('ctxDeleteBtn').onclick = () => {
   saveTodos(); renderAll()
   closeCtxMenu()
 }
+document.getElementById('ctxCancelBtn').onclick = closeCtxMenu
 
 // ===================== 双击日期格子：放大浮动显示 =====================
 const dayZoomOverlay = document.getElementById('dayZoomOverlay')
@@ -628,10 +642,13 @@ function applyConfig(cfg) {
   applyTheme(currentConfig.theme)
 }
 
-async function updateTheme(partial) {
+const persistTheme = debounce((theme) => { window.api.setConfig({ theme }) }, 250)
+
+function updateTheme(partial) {
   const nextTheme = { ...currentConfig.theme, ...partial }
-  const next = await window.api.setConfig({ theme: nextTheme })
-  applyConfig(next)
+  currentConfig = { ...currentConfig, theme: nextTheme }
+  applyTheme(nextTheme)
+  persistTheme(nextTheme)
 }
 
 settingsBtn.onclick = () => { settingsPanel.classList.toggle('open') }
@@ -647,11 +664,12 @@ document.getElementById('clearBgBtn').onclick = async () => {
   const next = await window.api.setConfig({ bgImage: null })
   applyConfig(next)
 }
-opacitySlider.oninput = async (e) => {
+const saveBgOpacity = debounce((val) => { window.api.setConfig({ bgOpacity: val }) }, 300)
+opacitySlider.oninput = (e) => {
   const val = parseFloat(e.target.value)
   bgOverlayEl.style.opacity = val
   opacityVal.textContent = Math.round(val * 100) + '%'
-  await window.api.setConfig({ bgOpacity: val })
+  saveBgOpacity(val)
 }
 
 fontScaleSlider.oninput = (e) => updateTheme({ fontScale: parseFloat(e.target.value) })
@@ -671,10 +689,76 @@ autostartCheckbox.onchange = async (e) => {
   autostartCheckbox.checked = enabled
 }
 
+// ===================== 全部未完成待办总览 =====================
+const overviewPanel = document.getElementById('overviewPanel')
+const overviewList = document.getElementById('overviewList')
+const overviewBtn = document.getElementById('overviewBtn')
+
+function renderOverview() {
+  const todayKey = keyOf(new Date())
+  const items = []
+  for (const key in todosData) {
+    (todosData[key] || []).forEach((t, idx) => {
+      if (!t.done) items.push({ key, idx, text: t.text, color: t.color, overdue: key < todayKey })
+    })
+  }
+  items.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+
+  if (!items.length) {
+    overviewList.innerHTML = '<div class="overview-empty">暂时没有未完成的待办 🎉</div>'
+    return
+  }
+
+  overviewList.innerHTML = items.map((it) => {
+    const [, m, d] = it.key.split('-')
+    const colorStyle = it.color ? ` style="color:${it.color}"` : ''
+    return `
+      <div class="overview-item ${it.overdue ? 'overdue' : ''}" data-key="${it.key}" data-idx="${it.idx}">
+        <span class="overview-date">${m}-${d}</span>
+        <span class="chk" data-action="toggle"${colorStyle}>○</span>
+        <span class="overview-text"${colorStyle}>${esc(it.text)}</span>
+      </div>
+    `
+  }).join('')
+}
+
+overviewBtn.onclick = () => {
+  renderOverview()
+  overviewPanel.classList.toggle('open')
+}
+document.getElementById('overviewCloseBtn').onclick = () => overviewPanel.classList.remove('open')
+
+overviewList.addEventListener('click', (e) => {
+  const itemEl = e.target.closest('.overview-item')
+  if (!itemEl) return
+  const key = itemEl.dataset.key
+  const idx = parseInt(itemEl.dataset.idx, 10)
+
+  if (e.target.closest('[data-action="toggle"]')) {
+    const list = (todosData[key] || []).slice()
+    list[idx] = { ...list[idx], done: true }
+    todosData = { ...todosData, [key]: list }
+    saveTodos()
+    renderAll()
+    renderOverview()
+    return
+  }
+
+  overviewPanel.classList.remove('open')
+  const [yy, mm, dd] = key.split('-').map(Number)
+  viewDate = new Date(yy, mm - 1, dd)
+  renderCalendar()
+  const cellEl = document.querySelector(`.cal-cell[data-key="${key}"]`)
+  openZoom(key, cellEl)
+})
+
 // 点击面板外部关闭
 document.addEventListener('click', (e) => {
   if (!settingsPanel.contains(e.target) && e.target !== settingsBtn) {
     settingsPanel.classList.remove('open')
+  }
+  if (!overviewPanel.contains(e.target) && e.target !== overviewBtn) {
+    overviewPanel.classList.remove('open')
   }
 })
 
