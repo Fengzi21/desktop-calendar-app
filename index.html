@@ -16,16 +16,26 @@
             <div class="title-sub" id="titleSub"></div>
           </div>
           <div class="cal-nav">
+            <span class="icon-btn" id="ymBtn" title="选择年月">📅</span>
             <span class="btn" id="prevBtn">‹</span>
             <span class="btn" id="todayBtn">今天</span>
             <span class="btn" id="nextBtn">›</span>
-            <span class="icon-btn" id="overviewBtn" title="全部未完成待办">☰</span>
+            <span class="icon-btn" id="overviewBtn" title="全部代办">☰</span>
             <span class="icon-btn" id="settingsBtn" title="设置">⚙</span>
             <span class="icon-btn" id="closeBtn" title="关闭">✕</span>
           </div>
         </div>
         <div class="cal-weekdays" id="weekdaysRow"></div>
         <div class="cal-grid" id="calGrid"></div>
+      </div>
+
+      <div class="ym-picker" id="ymPicker">
+        <div class="ym-year-row">
+          <span class="icon-btn" id="ymPrevYear">‹</span>
+          <span class="ym-year" id="ymYearLabel"></span>
+          <span class="icon-btn" id="ymNextYear">›</span>
+        </div>
+        <div class="ym-month-grid" id="ymMonthGrid"></div>
       </div>
 
       <div class="settings-panel" id="settingsPanel">
@@ -83,9 +93,13 @@
 
       <div class="overview-panel" id="overviewPanel">
         <div class="overview-header">
-          <span>全部未完成待办</span>
+          <span>全部代办</span>
           <span class="day-zoom-close" id="overviewCloseBtn">×</span>
         </div>
+        <label class="overview-toggle-row">
+          <span>显示已完成</span>
+          <input type="checkbox" id="overviewShowDoneCheckbox">
+        </label>
         <div class="overview-list" id="overviewList"></div>
       </div>
 

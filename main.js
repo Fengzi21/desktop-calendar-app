@@ -100,7 +100,7 @@ function defaultTheme() {
     colorDate: '#d7d70f',
     colorLunar: '#00ffff',
     colorFestival: '#ffcf6b',
-    colorTerm: '#8fe3d0',
+    colorTerm: '#32cd32',
     colorTodo: '#ffffff',
     borderColor: '#9fbfff',
     borderOpacity: 0.18,

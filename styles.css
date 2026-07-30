@@ -17,7 +17,7 @@ html, body {
   --color-date: #ffffff;
   --color-lunar: #aebadd;
   --color-festival: #ffcf6b;
-  --color-term: #8fe3d0;
+  --color-term: #32cd32;
   --color-holiday: #ff7a7a;
   --color-todo: #eef1fb;
   --border-color: rgba(159,191,255,0.18);
@@ -280,11 +280,43 @@ html, body {
 .settings-panel.open { display: block; }
 .settings-scroll { max-height: 100%; overflow-y: auto; padding: 14px; }
 
-/* 全部未完成待办总览 */
+/* 年月选择器 */
+.ym-picker {
+  position: absolute;
+  top: 46px; right: 14px;
+  width: clamp(220px, 26vw, 300px);
+  background: rgba(15,17,28,0.97);
+  border: 1px solid rgba(255,255,255,0.14);
+  border-radius: 10px;
+  z-index: 20;
+  display: none;
+  padding: 12px;
+  box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+  -webkit-app-region: no-drag;
+}
+.ym-picker.open { display: block; }
+.ym-year-row {
+  display: flex; align-items: center; justify-content: center; gap: 14px;
+  margin-bottom: 10px; font-size: 14px; font-weight: 600; color: var(--color-header);
+}
+.ym-year-row .icon-btn {
+  width: 24px; height: 24px; opacity: 0.7; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; border-radius: 6px;
+}
+.ym-year-row .icon-btn:hover { opacity: 1; background: rgba(255,255,255,0.12); }
+.ym-month-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.ym-month {
+  text-align: center; padding: 6px 0; border-radius: 6px; font-size: 12px;
+  cursor: pointer; color: var(--color-header); opacity: 0.85;
+}
+.ym-month:hover { background: rgba(255,255,255,0.1); }
+.ym-month.active { background: linear-gradient(135deg, #8fb4ff, #5f8dff); color: #10182c; opacity: 1; font-weight: 600; }
+
+/* 全部代办总览 */
 .overview-panel {
   position: absolute;
   top: 46px; right: 14px;
-  width: 260px;
+  width: clamp(300px, 34vw, 480px);
   max-height: calc(100% - 70px);
   background: rgba(15,17,28,0.96);
   border: 1px solid rgba(255,255,255,0.12);
@@ -301,6 +333,12 @@ html, body {
   padding: 12px 14px; font-size: 13px; font-weight: 600; color: var(--color-header);
   border-bottom: 1px solid rgba(255,255,255,0.08); flex-shrink: 0;
 }
+.overview-toggle-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 14px; font-size: 12px; opacity: 0.85; cursor: pointer;
+  border-bottom: 1px solid rgba(255,255,255,0.06); flex-shrink: 0;
+}
+.overview-toggle-row input[type=checkbox] { width: 15px; height: 15px; cursor: pointer; accent-color: #5f8dff; }
 .overview-list { overflow-y: auto; padding: 6px 8px; }
 .overview-empty { padding: 20px 10px; text-align: center; font-size: 12px; opacity: 0.5; }
 .overview-item {
@@ -314,6 +352,8 @@ html, body {
 .overview-item .chk:hover { opacity: 1; }
 .overview-item .overview-text { flex: 1; word-break: break-all; }
 .overview-item.overdue .overview-date { color: var(--color-holiday); opacity: 0.9; }
+.overview-item.done { opacity: 0.4; }
+.overview-item.done .overview-text { text-decoration: line-through; }
 .settings-panel h4 { margin: 14px 0 8px; font-size: 11px; opacity: 0.55; font-weight: 600; letter-spacing: 0.5px; }
 .settings-panel h4:first-child { margin-top: 0; }
 .settings-panel .row { margin-bottom: 10px; }
@@ -344,7 +384,7 @@ html, body {
   position: fixed;
   display: none;
   z-index: 200;
-  width: 180px;
+  width: clamp(200px, 20vw, 320px);
   background: rgba(15,17,28,0.97);
   border: 1px solid rgba(255,255,255,0.14);
   border-radius: 8px;
@@ -390,7 +430,7 @@ html, body {
 }
 .day-zoom-overlay.open { display: flex; }
 .day-zoom-card {
-  width: min(72%, 520px);
+  width: clamp(360px, 78vw, 760px);
   max-height: 82%;
   min-width: 300px;
   display: flex;

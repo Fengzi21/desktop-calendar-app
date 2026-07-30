@@ -392,9 +392,11 @@ const ctxDueDate = document.getElementById('ctxDueDate')
 const ctxClearDueBtn = document.getElementById('ctxClearDueBtn')
 
 function openCtxMenu(x, y) {
-  todoCtxMenu.style.left = Math.min(x, window.innerWidth - 200) + 'px'
-  todoCtxMenu.style.top = Math.min(y, window.innerHeight - 140) + 'px'
   todoCtxMenu.classList.add('open')
+  const w = todoCtxMenu.offsetWidth
+  const h = todoCtxMenu.offsetHeight
+  todoCtxMenu.style.left = Math.min(x, window.innerWidth - w - 10) + 'px'
+  todoCtxMenu.style.top = Math.min(y, window.innerHeight - h - 10) + 'px'
 }
 function closeCtxMenu() { todoCtxMenu.classList.remove('open'); ctxTarget = null }
 
@@ -582,6 +584,37 @@ zoomAddInput.addEventListener('keydown', (e) => {
 document.getElementById('prevBtn').onclick = () => { viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1); renderCalendar() }
 document.getElementById('nextBtn').onclick = () => { viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1); renderCalendar() }
 document.getElementById('todayBtn').onclick = () => { viewDate = new Date(); renderCalendar() }
+
+// ===================== 年月选择器 =====================
+const ymPicker = document.getElementById('ymPicker')
+const ymYearLabel = document.getElementById('ymYearLabel')
+const ymMonthGrid = document.getElementById('ymMonthGrid')
+let ymPickerYear = viewDate.getFullYear()
+
+function renderYmPicker() {
+  ymYearLabel.textContent = `${ymPickerYear} 年`
+  const curYear = viewDate.getFullYear()
+  const curMonth = viewDate.getMonth()
+  ymMonthGrid.innerHTML = Array.from({ length: 12 }, (_, i) => {
+    const active = ymPickerYear === curYear && i === curMonth
+    return `<span class="ym-month ${active ? 'active' : ''}" data-month="${i}">${i + 1} 月</span>`
+  }).join('')
+}
+
+document.getElementById('ymBtn').onclick = () => {
+  ymPickerYear = viewDate.getFullYear()
+  renderYmPicker()
+  ymPicker.classList.toggle('open')
+}
+document.getElementById('ymPrevYear').onclick = () => { ymPickerYear -= 1; renderYmPicker() }
+document.getElementById('ymNextYear').onclick = () => { ymPickerYear += 1; renderYmPicker() }
+ymMonthGrid.addEventListener('click', (e) => {
+  const el = e.target.closest('.ym-month')
+  if (!el) return
+  viewDate = new Date(ymPickerYear, parseInt(el.dataset.month, 10), 1)
+  renderCalendar()
+  ymPicker.classList.remove('open')
+})
 document.getElementById('closeBtn').onclick = () => { window.api.closeWindow() }
 
 // ===================== 默认值 =====================
@@ -593,7 +626,7 @@ const DEFAULT_THEME = {
   colorDate: '#ffffff',
   colorLunar: '#aebadd',
   colorFestival: '#ffcf6b',
-  colorTerm: '#8fe3d0',
+  colorTerm: '#32cd32',
   colorTodo: '#eef1fb',
   borderColor: '#9fbfff',
   borderOpacity: 0.18,
@@ -721,21 +754,26 @@ const overviewPanel = document.getElementById('overviewPanel')
 const overviewList = document.getElementById('overviewList')
 const overviewBtn = document.getElementById('overviewBtn')
 
+let showDoneInOverview = false
+
 function renderOverview() {
   const todayKey = keyOf(new Date())
   const items = []
   for (const key in todosData) {
     (todosData[key] || []).forEach((t, idx) => {
-      if (t.done) return
-      const overdue = t.dueDate ? t.dueDate < todayKey : key < todayKey
+      if (t.done && !showDoneInOverview) return
+      const overdue = !t.done && (t.dueDate ? t.dueDate < todayKey : key < todayKey)
       const sortKey = t.dueDate || key
-      items.push({ key, idx, text: t.text, color: t.color, dueDate: t.dueDate || null, overdue, sortKey })
+      items.push({ key, idx, text: t.text, color: t.color, done: !!t.done, dueDate: t.dueDate || null, overdue, sortKey })
     })
   }
-  items.sort((a, b) => (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0))
+  items.sort((a, b) => {
+    if (a.done !== b.done) return a.done ? 1 : -1
+    return a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0
+  })
 
   if (!items.length) {
-    overviewList.innerHTML = '<div class="overview-empty">暂时没有未完成的待办 🎉</div>'
+    overviewList.innerHTML = `<div class="overview-empty">${showDoneInOverview ? '还没有任何代办' : '没有未完成的代办 🎉'}</div>`
     return
   }
 
@@ -745,9 +783,9 @@ function renderOverview() {
       ? `<span class="overview-date due">截止 ${it.dueDate.slice(5)}</span>`
       : `<span class="overview-date">${it.key.slice(5)}</span>`
     return `
-      <div class="overview-item ${it.overdue ? 'overdue' : ''}" data-key="${it.key}" data-idx="${it.idx}">
+      <div class="overview-item ${it.overdue ? 'overdue' : ''} ${it.done ? 'done' : ''}" data-key="${it.key}" data-idx="${it.idx}">
         ${dateLabel}
-        <span class="chk" data-action="toggle"${colorStyle}>○</span>
+        <span class="chk" data-action="toggle"${colorStyle}>${it.done ? '●' : '○'}</span>
         <span class="overview-text"${colorStyle}>${esc(it.text)}</span>
       </div>
     `
@@ -759,6 +797,10 @@ overviewBtn.onclick = () => {
   overviewPanel.classList.toggle('open')
 }
 document.getElementById('overviewCloseBtn').onclick = () => overviewPanel.classList.remove('open')
+document.getElementById('overviewShowDoneCheckbox').onchange = (e) => {
+  showDoneInOverview = e.target.checked
+  renderOverview()
+}
 
 overviewList.addEventListener('click', (e) => {
   // 阻止冒泡到 document：点击后列表内容会被重新渲染替换掉，原来的
@@ -773,7 +815,7 @@ overviewList.addEventListener('click', (e) => {
 
   if (e.target.closest('[data-action="toggle"]')) {
     const list = (todosData[key] || []).slice()
-    list[idx] = { ...list[idx], done: true }
+    list[idx] = { ...list[idx], done: !list[idx].done }
     todosData = { ...todosData, [key]: list }
     saveTodos()
     renderAll()
@@ -796,6 +838,10 @@ document.addEventListener('click', (e) => {
   }
   if (!overviewPanel.contains(e.target) && e.target !== overviewBtn) {
     overviewPanel.classList.remove('open')
+  }
+  const ymBtnEl = document.getElementById('ymBtn')
+  if (!ymPicker.contains(e.target) && e.target !== ymBtnEl) {
+    ymPicker.classList.remove('open')
   }
 })
 
