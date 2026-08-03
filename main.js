@@ -93,14 +93,15 @@ const trayIconPath = path.join(__dirname, 'assets', 'tray-icon.png')
 
 function defaultTheme() {
   return {
-    fontScale: 1.1,
+    fontScale: 1.2,
+    fontFamily: '-apple-system, "PingFang SC", "Microsoft YaHei", sans-serif',
     colorHeader: '#ffffff',
     colorWeekday: '#ffffff',
     colorWeekend: '#8fc7ff',
     colorDate: '#d7d70f',
     colorLunar: '#00ffff',
     colorFestival: '#ffcf6b',
-    colorTerm: '#32cd32',
+    colorTerm: '#5ce1e6',
     colorTodo: '#ffffff',
     borderColor: '#9fbfff',
     borderOpacity: 0.18,
@@ -284,6 +285,43 @@ ipcMain.handle('choose-bg-image', async () => {
   })
   if (res.canceled || !res.filePaths[0]) return null
   return res.filePaths[0]
+})
+
+// 导出待办：把当前 todosData 写到用户选的文件里，方便备份/换电脑迁移
+ipcMain.handle('export-todos', async (e, data) => {
+  const today = new Date()
+  const pad = (n) => String(n).padStart(2, '0')
+  const defaultName = `桌面日历待办备份-${today.getFullYear()}${pad(today.getMonth() + 1)}${pad(today.getDate())}.json`
+  const res = await dialog.showSaveDialog(win, {
+    defaultPath: defaultName,
+    filters: [{ name: 'JSON', extensions: ['json'] }]
+  })
+  if (res.canceled || !res.filePath) return { ok: false }
+  try {
+    fs.writeFileSync(res.filePath, JSON.stringify(data, null, 2))
+    return { ok: true, filePath: res.filePath }
+  } catch (err) {
+    return { ok: false, error: String(err) }
+  }
+})
+
+// 导入待办：读用户选的 JSON 文件，简单校验一下结构再交给渲染进程决定怎么合并
+ipcMain.handle('import-todos', async () => {
+  const res = await dialog.showOpenDialog(win, {
+    properties: ['openFile'],
+    filters: [{ name: 'JSON', extensions: ['json'] }]
+  })
+  if (res.canceled || !res.filePaths[0]) return { ok: false }
+  try {
+    const raw = fs.readFileSync(res.filePaths[0], 'utf-8')
+    const data = JSON.parse(raw)
+    if (typeof data !== 'object' || data === null || Array.isArray(data)) {
+      return { ok: false, error: '文件格式不对（需要是待办备份 JSON）' }
+    }
+    return { ok: true, data }
+  } catch (err) {
+    return { ok: false, error: '读取或解析文件失败：' + String(err) }
+  }
 })
 
 ipcMain.on('close-window', () => { win.close() })

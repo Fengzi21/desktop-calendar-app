@@ -54,6 +54,22 @@
             <div class="label-row"><span>字号</span><span id="fontScaleVal"></span></div>
             <input type="range" id="fontScaleSlider" min="0.8" max="1.5" step="0.05">
           </div>
+          <div class="row">
+            <div class="label-row"><span>字体样式</span></div>
+            <select id="fontFamilySelect" class="ctx-date-input" style="width:100%;">
+              <option value='-apple-system, "PingFang SC", "Microsoft YaHei", sans-serif'>系统默认</option>
+              <option value='"PingFang SC", -apple-system, sans-serif'>苹方</option>
+              <option value='"Microsoft YaHei", "微软雅黑", sans-serif'>微软雅黑</option>
+              <option value='"Songti SC", "SimSun", serif'>宋体</option>
+              <option value='"Kaiti SC", "KaiTi", serif'>楷体</option>
+              <option value='"Yuanti SC", "Microsoft YaHei", sans-serif'>圆体</option>
+              <option value='Georgia, "Songti SC", serif'>Georgia（英文衬线）</option>
+              <option value='"Helvetica Neue", Helvetica, Arial, sans-serif'>Helvetica（英文无衬线）</option>
+            </select>
+          </div>
+
+          <h4>预设主题</h4>
+          <div class="theme-preset-row" id="themePresetRow"></div>
 
           <h4>颜色</h4>
           <div class="color-row"><span>标题</span><input type="color" id="colorHeader"></div>
@@ -87,6 +103,11 @@
           </label>
           <div class="hint-text">关闭窗口后程序会最小化到菜单栏图标继续在后台运行；单击菜单栏图标可显示/隐藏，右键点击可弹出菜单，如需彻底退出请选择菜单中的"退出"。</div>
 
+          <h4>数据管理</h4>
+          <button id="exportTodosBtn">导出代办为文件</button>
+          <button id="importTodosBtn">从文件导入代办</button>
+          <div class="hint-text" id="importExportHint"></div>
+
           <button id="resetThemeBtn">恢复默认样式</button>
         </div>
       </div>
@@ -100,6 +121,9 @@
           <span>显示已完成</span>
           <input type="checkbox" id="overviewShowDoneCheckbox">
         </label>
+        <div class="overview-search-row">
+          <input type="text" id="overviewSearchInput" placeholder="搜索代办…">
+        </div>
         <div class="overview-list" id="overviewList"></div>
       </div>
 
@@ -122,6 +146,16 @@
           <input type="date" id="ctxDueDate" class="ctx-date-input">
           <span class="ctx-clear-due" id="ctxClearDueBtn" title="清除截止日">×</span>
         </div>
+        <div class="todo-ctx-row">
+          <span>重复</span>
+          <select id="ctxRepeatSelect" class="ctx-date-input">
+            <option value="none">不重复</option>
+            <option value="daily">每天（未来30天）</option>
+            <option value="weekly">每周（未来12次）</option>
+            <option value="monthly">每月（未来12次）</option>
+          </select>
+          <span class="todo-ctx-mini-btn" id="ctxRepeatGenerateBtn">生成</span>
+        </div>
         <div class="todo-ctx-item" id="ctxDeleteBtn">删除待办</div>
         <div class="todo-ctx-item ctx-cancel" id="ctxCancelBtn">取消</div>
       </div>
@@ -142,6 +176,10 @@
     </div>
   </div>
   <script src="vendor/lunar.js"></script>
-  <script src="renderer.js"></script>
+  <script src="renderer/01-core.js"></script>
+  <script src="renderer/02-interactions.js"></script>
+  <script src="renderer/03-nav-settings.js"></script>
+  <script src="renderer/04-data-overview.js"></script>
+  <script src="renderer/05-init.js"></script>
 </body>
 </html>

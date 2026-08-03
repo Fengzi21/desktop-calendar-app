@@ -3,21 +3,22 @@ html, body {
   margin: 0; padding: 0;
   width: 100%; height: 100%;
   background: transparent;
-  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-family: var(--font-family, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif);
   color: rgba(255,255,255,0.92);
   overflow: hidden;
   user-select: none;
 }
 
 :root {
-  --font-scale: 1;
+  --font-scale: 1.2;
+  --font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
   --color-header: #e9eefc;
   --color-weekday: #c3cdea;
   --color-weekend: #8fc7ff;
   --color-date: #ffffff;
   --color-lunar: #aebadd;
   --color-festival: #ffcf6b;
-  --color-term: #32cd32;
+  --color-term: #5ce1e6;
   --color-holiday: #ff7a7a;
   --color-todo: #eef1fb;
   --border-color: rgba(159,191,255,0.18);
@@ -148,7 +149,11 @@ html, body {
 }
 .cal-cell:hover { background: rgba(255,255,255,0.05); }
 .cal-cell.today { border-color: rgba(140,180,255,0.65); }
-.cal-cell.other-month { opacity: 0.25; }
+.cal-cell.other-month { opacity: 0.6; }
+.cal-cell.other-month .cal-date .num,
+.cal-cell.other-month .cal-date .lunar {
+  text-shadow: 0 1px 3px rgba(0,0,0,0.9), 0 0 6px rgba(0,0,0,0.6);
+}
 
 .cal-date {
   font-size: calc(13px * var(--font-scale));
@@ -211,11 +216,17 @@ html, body {
   opacity: 0;
   flex-shrink: 0;
   padding: 1px 3px;
-  margin: -1px 0;
   font-size: 11px;
   letter-spacing: -1px;
-  line-height: 1.6;
   touch-action: none;
+  position: relative;
+  align-self: center;
+}
+/* 用伪元素在视觉大小不变的前提下扩大实际可点击范围，小格子里手柄本身很小不好精准点中 */
+.cal-todo .drag::before {
+  content: '';
+  position: absolute;
+  top: -6px; bottom: -6px; left: -6px; right: -1px;
 }
 .cal-todo:hover .drag { opacity: 0.4; }
 .cal-todo .drag:hover { opacity: 0.85 !important; }
@@ -257,6 +268,50 @@ html, body {
 .cal-todo .del { opacity: 0; padding: 0 3px; flex-shrink: 0; }
 .cal-todo:hover .del { opacity: 0.6; }
 .cal-todo .del:hover { opacity: 1 !important; }
+
+/* 子任务：展开箭头 + 数量徽章 + 缩进的子任务列表 */
+.cal-todo .expand-toggle {
+  cursor: pointer; flex-shrink: 0; opacity: 0; font-size: 13px;
+  padding: 2px 3px; position: relative; align-self: center;
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+.cal-todo .expand-toggle::before {
+  content: '';
+  position: absolute;
+  top: -6px; bottom: -6px; left: -6px; right: -6px;
+}
+.cal-todo .expand-toggle.has-subtasks { opacity: 0.45; }
+.cal-todo:hover .expand-toggle,
+.cal-todo .expand-toggle.open { opacity: 0.7; }
+.cal-todo .expand-toggle:hover { opacity: 1 !important; }
+.cal-todo .expand-toggle.open { transform: rotate(90deg); }
+.sub-count {
+  flex-shrink: 0; font-size: 9.5px; opacity: 0.5; padding: 0 3px;
+  border: 1px solid currentColor; border-radius: 3px; white-space: nowrap;
+}
+.subtask-list {
+  margin: 2px 0 4px 34px;
+  padding-left: 8px;
+  border-left: 1px dashed rgba(255,255,255,0.15);
+}
+.subtask-item {
+  display: flex; align-items: flex-start; gap: 4px; opacity: 0.85;
+  font-size: 0.92em; line-height: 1.5;
+}
+.subtask-item .chk { cursor: pointer; flex-shrink: 0; opacity: 0.55; }
+.subtask-item .chk:hover { opacity: 1; }
+.subtask-item .txt { flex: 1; word-break: break-all; cursor: text; }
+.subtask-item .txt:hover { text-decoration: underline dotted; }
+.subtask-item.done { opacity: 0.4; text-decoration: line-through; }
+.subtask-item .del { opacity: 0; padding: 0 3px; flex-shrink: 0; }
+.subtask-item:hover .del { opacity: 0.6; }
+.subtask-item .del:hover { opacity: 1 !important; }
+.subtask-add-input {
+  width: 100%; background: transparent; border: none; color: inherit;
+  font-size: 0.9em; padding: 2px 0; margin-top: 2px; outline: none; opacity: 0.7;
+}
+.subtask-add-input::placeholder { color: rgba(255,255,255,0.35); }
+.subtask-add-input:focus { opacity: 1; }
 
 .cal-input {
   width: 100%; background: rgba(255,255,255,0.1); border: none; border-radius: 4px;
@@ -339,6 +394,12 @@ html, body {
   border-bottom: 1px solid rgba(255,255,255,0.06); flex-shrink: 0;
 }
 .overview-toggle-row input[type=checkbox] { width: 15px; height: 15px; cursor: pointer; accent-color: #5f8dff; }
+.overview-search-row { padding: 8px 14px 4px; flex-shrink: 0; }
+.overview-search-row input {
+  width: 100%; background: rgba(255,255,255,0.08); border: none; border-radius: 6px;
+  color: white; font-size: 12px; padding: 6px 8px; outline: none;
+}
+.overview-search-row input::placeholder { color: rgba(255,255,255,0.4); }
 .overview-list { overflow-y: auto; padding: 6px 8px; }
 .overview-empty { padding: 20px 10px; text-align: center; font-size: 12px; opacity: 0.5; }
 .overview-item {
@@ -376,6 +437,17 @@ html, body {
   width: 32px; height: 22px; border: none; border-radius: 5px; background: none; cursor: pointer; padding: 0;
 }
 #resetThemeBtn { margin-top: 6px; }
+.theme-preset-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+.theme-preset {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  cursor: pointer; padding: 6px 4px; border-radius: 6px; width: 56px;
+}
+.theme-preset:hover { background: rgba(255,255,255,0.08); }
+.theme-preset-swatch {
+  width: 22px; height: 22px; border-radius: 50%;
+  border: 1px solid rgba(255,255,255,0.3);
+}
+.theme-preset-name { font-size: 10px; opacity: 0.75; text-align: center; }
 .color-row input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; accent-color: #5f8dff; }
 .hint-text { font-size: 11px; opacity: 0.55; line-height: 1.5; margin: 2px 0 12px; }
 
@@ -405,6 +477,11 @@ html, body {
   font-size: 11px; padding: 3px 5px; color-scheme: dark; flex: 1;
 }
 .ctx-clear-due { cursor: pointer; opacity: 0.5; padding: 0 4px; font-size: 13px; flex-shrink: 0; }
+.todo-ctx-mini-btn {
+  cursor: pointer; flex-shrink: 0; font-size: 11px; padding: 3px 8px;
+  border-radius: 5px; background: rgba(95,141,255,0.25); color: #cdddff;
+}
+.todo-ctx-mini-btn:hover { background: rgba(95,141,255,0.4); }
 .ctx-clear-due:hover { opacity: 1; }
 .due-tag {
   flex-shrink: 0; font-size: 9.5px; opacity: 0.6; padding: 0 4px;
