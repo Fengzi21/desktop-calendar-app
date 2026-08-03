@@ -128,6 +128,10 @@
       </div>
 
       <div class="todo-ctx" id="todoCtxMenu">
+        <div class="todo-ctx-header">
+          <span>待办设置</span>
+          <span class="day-zoom-close" id="ctxCloseBtn">×</span>
+        </div>
         <div class="todo-ctx-colors">
           <span class="ctx-color none" data-color="" title="默认颜色"></span>
           <span class="ctx-color" data-color="#ff8a8a" style="background:#ff8a8a"></span>
@@ -150,11 +154,23 @@
           <span>重复</span>
           <select id="ctxRepeatSelect" class="ctx-date-input">
             <option value="none">不重复</option>
-            <option value="daily">每天（未来30天）</option>
-            <option value="weekly">每周（未来12次）</option>
-            <option value="monthly">每月（未来12次）</option>
+            <option value="daily">每天</option>
+            <option value="weekly">每周</option>
+            <option value="monthly">每月</option>
+            <option value="custom">每N天</option>
           </select>
-          <span class="todo-ctx-mini-btn" id="ctxRepeatGenerateBtn">生成</span>
+        </div>
+        <div class="todo-ctx-row" id="ctxRepeatCustomRow" style="display:none;">
+          <span>间隔天数</span>
+          <input type="number" id="ctxRepeatCustomDays" class="ctx-date-input" min="1" step="1" value="2" style="flex:none; width:56px;">
+        </div>
+        <div class="todo-ctx-row" id="ctxRepeatCountRow" style="display:none;">
+          <span>共几次</span>
+          <input type="number" id="ctxRepeatCount" class="ctx-date-input" min="1" step="1" value="12" style="flex:none; width:56px;">
+        </div>
+        <div class="todo-ctx-row">
+          <span></span>
+          <span class="todo-ctx-mini-btn" id="ctxRepeatGenerateBtn">生成重复</span>
         </div>
         <div class="todo-ctx-item" id="ctxDeleteBtn">删除待办</div>
         <div class="todo-ctx-item ctx-cancel" id="ctxCancelBtn">取消</div>

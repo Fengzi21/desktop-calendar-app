@@ -128,6 +128,8 @@ function handleTodoContextMenu(e) {
   const t = (todosData[ctxTarget.key] || [])[ctxTarget.idx]
   ctxDueDate.value = (t && t.dueDate) || ''
   document.getElementById('ctxRepeatSelect').value = 'none'
+  document.getElementById('ctxRepeatCustomRow').style.display = 'none'
+  document.getElementById('ctxRepeatCountRow').style.display = 'none'
   openCtxMenu(e.clientX, e.clientY)
 }
 document.getElementById('calGrid').addEventListener('contextmenu', handleTodoContextMenu)
@@ -188,6 +190,16 @@ ctxClearDueBtn.onclick = () => {
   closeCtxMenu()
 }
 
+const DEFAULT_REPEAT_COUNT = { daily: 30, weekly: 12, monthly: 12, custom: 20 }
+document.getElementById('ctxRepeatSelect').onchange = (e) => {
+  const type = e.target.value
+  document.getElementById('ctxRepeatCustomRow').style.display = type === 'custom' ? 'flex' : 'none'
+  document.getElementById('ctxRepeatCountRow').style.display = type === 'none' ? 'none' : 'flex'
+  if (type !== 'none') {
+    document.getElementById('ctxRepeatCount').value = DEFAULT_REPEAT_COUNT[type]
+  }
+}
+
 // 重复待办：不引入"虚拟出现"的复杂模型，而是直接按规则批量生成未来的独立待办条目，
 // 每一条生成出来的都是普通待办，完全兼容现有的打勾/删除/编辑/拖拽/改色等所有操作，
 // 代价是不会无限延伸到未来，需要的话可以再重复生成一次。
@@ -202,16 +214,17 @@ document.getElementById('ctxRepeatGenerateBtn').onclick = () => {
 
   const [ay, am, ad] = ctxTarget.key.split('-').map(Number)
   const anchor = new Date(ay, am - 1, ad)
+  const count = Math.max(1, parseInt(document.getElementById('ctxRepeatCount').value, 10) || 1)
 
-  let count, stepDate
+  let stepDate
   if (repeatType === 'daily') {
-    count = 30
     stepDate = (i) => new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + i)
   } else if (repeatType === 'weekly') {
-    count = 12
     stepDate = (i) => new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + i * 7)
+  } else if (repeatType === 'custom') {
+    const days = Math.max(1, parseInt(document.getElementById('ctxRepeatCustomDays').value, 10) || 1)
+    stepDate = (i) => new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + i * days)
   } else {
-    count = 12
     stepDate = (i) => new Date(anchor.getFullYear(), anchor.getMonth() + i, anchor.getDate())
   }
 
@@ -240,6 +253,7 @@ document.getElementById('ctxDeleteBtn').onclick = () => {
   closeCtxMenu()
 }
 document.getElementById('ctxCancelBtn').onclick = closeCtxMenu
+document.getElementById('ctxCloseBtn').onclick = closeCtxMenu
 
 // ===================== 双击日期格子：放大浮动显示 =====================
 const dayZoomOverlay = document.getElementById('dayZoomOverlay')

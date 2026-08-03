@@ -73,10 +73,7 @@ function renderOverview() {
       items.push({ key, idx, text: t.text, color: t.color, done: !!t.done, dueDate: t.dueDate || null, overdue, sortKey })
     })
   }
-  items.sort((a, b) => {
-    if (a.done !== b.done) return a.done ? 1 : -1
-    return a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0
-  })
+  items.sort((a, b) => (a.sortKey > b.sortKey ? -1 : a.sortKey < b.sortKey ? 1 : 0))
 
   if (!items.length) {
     const emptyMsg = q ? '没有匹配的代办' : (showDoneInOverview ? '还没有任何代办' : '没有未完成的代办 🎉')

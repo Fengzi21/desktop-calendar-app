@@ -464,6 +464,11 @@ html, body {
   box-shadow: 0 12px 30px rgba(0,0,0,0.5);
 }
 .todo-ctx.open { display: block; }
+.todo-ctx-header {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 12px; font-weight: 600; opacity: 0.85; margin-bottom: 10px;
+}
+.todo-ctx-header .day-zoom-close { font-size: 15px; padding: 0 4px; }
 .todo-ctx-colors { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
 .ctx-color {
   width: 18px; height: 18px; border-radius: 50%; cursor: pointer;
