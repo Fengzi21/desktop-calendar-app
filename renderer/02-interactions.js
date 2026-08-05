@@ -49,7 +49,7 @@ function onManualDragEnd(e) {
 }
 
 function moveTodo(srcKey, srcIdx, targetKey, todoUnderEl) {
-  const sourceList = (todosData[srcKey] || []).slice()
+  const sourceList = getTodoList(srcKey)
   const [moved] = sourceList.splice(srcIdx, 1)
   if (!moved) return
 
@@ -66,11 +66,11 @@ function moveTodo(srcKey, srcIdx, targetKey, todoUnderEl) {
 
   if (sameDay) {
     sourceList.splice(targetIdx, 0, moved)
-    todosData = { ...todosData, [targetKey]: sourceList }
+    setTodoList(targetKey, sourceList)
   } else {
-    const destList = (todosData[targetKey] || []).slice()
+    const destList = getTodoList(targetKey)
     destList.splice(targetIdx, 0, moved)
-    todosData = { ...todosData, [srcKey]: sourceList, [targetKey]: destList }
+    setTodoLists({ [srcKey]: sourceList, [targetKey]: destList })
   }
   saveTodos()
   renderAll()
@@ -142,9 +142,9 @@ document.addEventListener('click', (e) => {
 todoCtxMenu.querySelectorAll('.ctx-color').forEach((el) => {
   el.onclick = () => {
     if (!ctxTarget) return
-    const list = (todosData[ctxTarget.key] || []).slice()
+    const list = getTodoList(ctxTarget.key)
     list[ctxTarget.idx] = { ...list[ctxTarget.idx], color: el.dataset.color || null }
-    todosData = { ...todosData, [ctxTarget.key]: list }
+    setTodoList(ctxTarget.key, list)
     saveTodos(); renderAll()
     closeCtxMenu()
   }
@@ -154,12 +154,12 @@ ctxMoveDate.onchange = () => {
   if (!ctxTarget) return
   const newKey = ctxMoveDate.value
   if (newKey && newKey !== ctxTarget.key) {
-    const sourceList = (todosData[ctxTarget.key] || []).slice()
+    const sourceList = getTodoList(ctxTarget.key)
     const [moved] = sourceList.splice(ctxTarget.idx, 1)
     if (moved) {
-      const destList = (todosData[newKey] || []).slice()
+      const destList = getTodoList(newKey)
       destList.push(moved)
-      todosData = { ...todosData, [ctxTarget.key]: sourceList, [newKey]: destList }
+      setTodoLists({ [ctxTarget.key]: sourceList, [newKey]: destList })
       saveTodos()
       const [ny, nm] = newKey.split('-').map(Number)
       if (ny !== viewDate.getFullYear() || nm - 1 !== viewDate.getMonth()) {
@@ -173,18 +173,18 @@ ctxMoveDate.onchange = () => {
 
 ctxDueDate.onchange = () => {
   if (!ctxTarget) return
-  const list = (todosData[ctxTarget.key] || []).slice()
+  const list = getTodoList(ctxTarget.key)
   list[ctxTarget.idx] = { ...list[ctxTarget.idx], dueDate: ctxDueDate.value || null }
-  todosData = { ...todosData, [ctxTarget.key]: list }
+  setTodoList(ctxTarget.key, list)
   saveTodos(); renderAll()
   closeCtxMenu()
 }
 
 ctxClearDueBtn.onclick = () => {
   if (!ctxTarget) return
-  const list = (todosData[ctxTarget.key] || []).slice()
+  const list = getTodoList(ctxTarget.key)
   list[ctxTarget.idx] = { ...list[ctxTarget.idx], dueDate: null }
-  todosData = { ...todosData, [ctxTarget.key]: list }
+  setTodoList(ctxTarget.key, list)
   ctxDueDate.value = ''
   saveTodos(); renderAll()
   closeCtxMenu()
@@ -212,8 +212,7 @@ document.getElementById('ctxRepeatGenerateBtn').onclick = () => {
   const todo = list[ctxTarget.idx]
   if (!todo) return
 
-  const [ay, am, ad] = ctxTarget.key.split('-').map(Number)
-  const anchor = new Date(ay, am - 1, ad)
+  const anchor = dateFromKey(ctxTarget.key)
   const count = Math.max(1, parseInt(document.getElementById('ctxRepeatCount').value, 10) || 1)
 
   let stepDate
@@ -246,9 +245,9 @@ document.getElementById('ctxRepeatGenerateBtn').onclick = () => {
 
 document.getElementById('ctxDeleteBtn').onclick = () => {
   if (!ctxTarget) return
-  const list = (todosData[ctxTarget.key] || []).slice()
+  const list = getTodoList(ctxTarget.key)
   list.splice(ctxTarget.idx, 1)
-  todosData = { ...todosData, [ctxTarget.key]: list }
+  setTodoList(ctxTarget.key, list)
   saveTodos(); renderAll()
   closeCtxMenu()
 }
@@ -262,8 +261,7 @@ const zoomAddInput = document.getElementById('zoomAddInput')
 
 function renderZoomHeader() {
   if (!zoomKey) return
-  const [yy, mm, dd] = zoomKey.split('-').map(Number)
-  const d = new Date(yy, mm - 1, dd)
+  const d = dateFromKey(zoomKey)
   const w = CN_WEEKDAY[d.getDay()]
   const lunar = getLunarFull(d)
   const label = getDayLabel(d)
@@ -277,7 +275,7 @@ function renderZoomHeader() {
     const term = getCurrentTermName(d)
     if (term) extra = ` · ${term}`
   }
-  document.getElementById('zoomDateMain').textContent = `${mm} 月 ${dd} 日`
+  document.getElementById('zoomDateMain').textContent = `${d.getMonth() + 1} 月 ${d.getDate()} 日`
   document.getElementById('zoomDateSub').textContent = `星期${w} 农历${lunar}${extra}`
 }
 
@@ -381,9 +379,9 @@ document.addEventListener('keydown', (e) => {
 
 zoomAddInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && zoomAddInput.value.trim() && zoomKey) {
-    const list = (todosData[zoomKey] || []).slice()
+    const list = getTodoList(zoomKey)
     list.push({ id: genId(), text: zoomAddInput.value.trim(), done: false })
-    todosData = { ...todosData, [zoomKey]: list }
+    setTodoList(zoomKey, list)
     zoomAddInput.value = ''
     saveTodos()
     renderAll()

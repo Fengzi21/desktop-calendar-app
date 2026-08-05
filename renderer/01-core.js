@@ -12,6 +12,26 @@ function keyOf(d) {
   return `${y}-${m}-${day}`
 }
 
+// keyOf 的反操作：把 "YYYY-MM-DD" 转回 Date 对象
+function dateFromKey(key) {
+  const [y, m, d] = key.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+
+// 待办数据的统一读写：取某天的列表（返回一份可安全修改的拷贝），
+// 以及把某天（或多天，用于跨天移动）的列表写回 todosData。
+// 这两个小函数替代了原本在增删改/拖拽/右键菜单等十几处重复的
+// "取列表拷贝 / 写回 todosData" 样板代码。
+function getTodoList(key) {
+  return (todosData[key] || []).slice()
+}
+function setTodoList(key, list) {
+  todosData = { ...todosData, [key]: list }
+}
+function setTodoLists(map) {
+  todosData = { ...todosData, ...map }
+}
+
 function debounce(fn, wait) {
   let timer = null
   return function (...args) {
@@ -37,6 +57,7 @@ let addingKey = null
 let editingItem = null // { key, idx } | null
 let editingSubItem = null // { key, idx, sidx } | null，正在编辑的子任务
 let expandedTodos = new Set() // 存 "key:idx" 字符串，记录哪些待办的子任务列表是展开的
+let addingSubtaskFor = null // { key, idx } | null，记录当前哪条待办正在显示"添加子任务"输入框
 let zoomKey = null // 当前放大显示的日期 key，null 表示未打开
 let ctxTarget = null // 右键菜单当前作用的 { key, idx }
 
@@ -161,10 +182,14 @@ function buildTodosHtml(key) {
     const subCountBadge = subtasks.length ? `<span class="sub-count">${subDoneCount}/${subtasks.length}</span>` : ''
     const expandKey = t.id || `${key}:${idx}`
     const isExpanded = expandedTodos.has(expandKey)
+    const isAddingSub = !!(addingSubtaskFor && addingSubtaskFor.key === key && addingSubtaskFor.idx === idx)
+    const subtaskAddArea = isAddingSub
+      ? `<input class="cal-input subtask-add-input" data-key="${key}" data-idx="${idx}" placeholder="添加子任务，回车确认" autofocus>`
+      : `<span class="subtask-add-link" data-action="add-subtask" data-key="${key}" data-idx="${idx}">＋ 添加子任务</span>`
     const subtasksBlock = isExpanded ? `
       <div class="subtask-list">
         ${buildSubtasksHtml(key, idx, subtasks)}
-        <input class="cal-input subtask-add-input" data-key="${key}" data-idx="${idx}" placeholder="添加子任务，回车确认">
+        ${subtaskAddArea}
       </div>
     ` : ''
 
@@ -183,7 +208,7 @@ function buildTodosHtml(key) {
   }).join('')
 
   if (addingKey === key) {
-    html += `<input class="cal-input" data-key="${key}" autofocus />`
+    html += `<input class="cal-input new-todo-input" data-key="${key}" autofocus />`
   }
   return html
 }
@@ -234,14 +259,14 @@ function renderCalendar() {
   grid.innerHTML = html
 
   if (addingKey) {
-    const input = grid.querySelector(`input[data-key="${addingKey}"]`)
+    const input = grid.querySelector(`input.new-todo-input[data-key="${addingKey}"]`)
     if (input) {
       input.focus()
       input.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && e.target.value.trim()) {
-          const list = (todosData[addingKey] || []).slice()
+          const list = getTodoList(addingKey)
           list.push({ id: genId(), text: e.target.value.trim(), done: false })
-          todosData = { ...todosData, [addingKey]: list }
+          setTodoList(addingKey, list)
           addingKey = null
           saveTodos()
           renderAll()
@@ -263,7 +288,9 @@ function renderCalendar() {
   if (editingSubItem && !zoomKey) {
     wireSubtaskEditInput(grid)
   }
-  wireSubtaskAddInputs(grid)
+  if (addingSubtaskFor && !zoomKey) {
+    wireSubtaskAddInputs(grid)
+  }
 
   if (zoomKey) renderZoomTodos()
 }
@@ -277,9 +304,9 @@ function wireEditInput(container) {
   const commit = () => {
     const { key, idx } = editingItem
     const val = editInput.value.trim()
-    const list = (todosData[key] || []).slice()
+    const list = getTodoList(key)
     if (val) list[idx] = { ...list[idx], text: val }
-    todosData = { ...todosData, [key]: list }
+    setTodoList(key, list)
     editingItem = null
     saveTodos()
     renderAll()
@@ -300,13 +327,13 @@ function wireSubtaskEditInput(container) {
   const commit = () => {
     const { key, idx, sidx } = editingSubItem
     const val = editInput.value.trim()
-    const list = (todosData[key] || []).slice()
+    const list = getTodoList(key)
     const todo = { ...list[idx] }
     const subs = (todo.subtasks || []).slice()
     if (val) subs[sidx] = { ...subs[sidx], text: val }
     todo.subtasks = subs
     list[idx] = todo
-    todosData = { ...todosData, [key]: list }
+    setTodoList(key, list)
     editingSubItem = null
     saveTodos()
     renderAll()
@@ -318,26 +345,32 @@ function wireSubtaskEditInput(container) {
   editInput.addEventListener('blur', commit)
 }
 
-// 新增子任务的输入框：一个格子/放大卡片里可能同时有好几个待办都展开着，
-// 所以要把所有 .subtask-add-input 都逐一接上事件（不是只接一个），
-// 而且这里不主动 focus，避免跟别处的输入框抢焦点。
+// 新增子任务的输入框：同一时刻全局只会有一个 addingSubtaskFor 处于激活状态
+// （点击别处的"+"或"添加子任务"链接都会先清空它），所以这里可以放心直接 focus，
+// 不会跟别的输入框抢焦点。
 function wireSubtaskAddInputs(container) {
-  container.querySelectorAll('.subtask-add-input').forEach((input) => {
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && e.target.value.trim()) {
-        const key = input.dataset.key
-        const idx = parseInt(input.dataset.idx, 10)
-        const list = (todosData[key] || []).slice()
-        const todo = { ...list[idx] }
-        const subs = (todo.subtasks || []).slice()
-        subs.push({ text: e.target.value.trim(), done: false })
-        todo.subtasks = subs
-        list[idx] = todo
-        todosData = { ...todosData, [key]: list }
-        saveTodos()
-        renderAll()
-      }
-    })
+  if (!addingSubtaskFor) return
+  const input = container.querySelector('.subtask-add-input')
+  if (!input) return
+  input.focus()
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.value.trim()) {
+      const key = input.dataset.key
+      const idx = parseInt(input.dataset.idx, 10)
+      const list = getTodoList(key)
+      const todo = { ...list[idx] }
+      const subs = (todo.subtasks || []).slice()
+      subs.push({ text: e.target.value.trim(), done: false })
+      todo.subtasks = subs
+      list[idx] = todo
+      setTodoList(key, list)
+      saveTodos()
+      addingSubtaskFor = null // 加完就收起输入框，不再常驻显示
+      renderAll()
+    } else if (e.key === 'Escape') {
+      addingSubtaskFor = null
+      renderAll()
+    }
   })
 }
 
@@ -352,7 +385,15 @@ function renderAll() {
 // 统一的待办点击处理：同时适配小格子和放大浮层里的待办（结构一致）
 function handleTodoAreaClick(e) {
   const addEl = e.target.closest('[data-action="add"]')
-  if (addEl) { addingKey = addEl.dataset.key; renderAll(); return }
+  if (addEl) { addingKey = addEl.dataset.key; addingSubtaskFor = null; renderAll(); return }
+
+  const addSubEl = e.target.closest('[data-action="add-subtask"]')
+  if (addSubEl) {
+    addingSubtaskFor = { key: addSubEl.dataset.key, idx: parseInt(addSubEl.dataset.idx, 10) }
+    addingKey = null
+    renderAll()
+    return
+  }
 
   // 子任务的点击（打勾/编辑/删除）单独处理，子任务条目跟主待办是平级的兄弟节点，
   // 不在 .cal-todo 里面，所以要放在下面 .cal-todo 判断之前先拦一道。
@@ -362,20 +403,20 @@ function handleTodoAreaClick(e) {
     const idx = parseInt(subEl.dataset.idx, 10)
     const sidx = parseInt(subEl.dataset.sidx, 10)
     const action = e.target.dataset.action
-    const list = (todosData[key] || []).slice()
+    const list = getTodoList(key)
     const todo = { ...list[idx] }
     const subs = (todo.subtasks || []).slice()
     if (action === 'sub-toggle') {
       subs[sidx] = { ...subs[sidx], done: !subs[sidx].done }
       todo.subtasks = subs
       list[idx] = todo
-      todosData = { ...todosData, [key]: list }
+      setTodoList(key, list)
       saveTodos(); renderAll()
     } else if (action === 'sub-delete') {
       subs.splice(sidx, 1)
       todo.subtasks = subs
       list[idx] = todo
-      todosData = { ...todosData, [key]: list }
+      setTodoList(key, list)
       saveTodos(); renderAll()
     } else if (action === 'sub-edit') {
       editingSubItem = { key, idx, sidx }
@@ -389,14 +430,14 @@ function handleTodoAreaClick(e) {
     const key = todoEl.dataset.key
     const idx = parseInt(todoEl.dataset.idx, 10)
     const action = e.target.dataset.action
-    const list = (todosData[key] || []).slice()
+    const list = getTodoList(key)
     if (action === 'toggle') {
       list[idx] = { ...list[idx], done: !list[idx].done }
-      todosData = { ...todosData, [key]: list }
+      setTodoList(key, list)
       saveTodos(); renderAll()
     } else if (action === 'delete') {
       list.splice(idx, 1)
-      todosData = { ...todosData, [key]: list }
+      setTodoList(key, list)
       saveTodos(); renderAll()
     } else if (action === 'edit') {
       editingItem = { key, idx }

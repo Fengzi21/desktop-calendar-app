@@ -312,6 +312,12 @@ html, body {
 }
 .subtask-add-input::placeholder { color: rgba(255,255,255,0.35); }
 .subtask-add-input:focus { opacity: 1; }
+.subtask-add-link {
+  display: inline-block; font-size: 0.85em; opacity: 0; cursor: pointer;
+  padding: 2px 0; margin-top: 2px; transition: opacity 0.12s ease;
+}
+.subtask-list:hover .subtask-add-link { opacity: 0.35; }
+.subtask-add-link:hover { opacity: 0.8 !important; }
 
 .cal-input {
   width: 100%; background: rgba(255,255,255,0.1); border: none; border-radius: 4px;

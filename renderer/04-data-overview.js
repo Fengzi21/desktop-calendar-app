@@ -122,9 +122,9 @@ overviewList.addEventListener('click', (e) => {
   const idx = parseInt(itemEl.dataset.idx, 10)
 
   if (e.target.closest('[data-action="toggle"]')) {
-    const list = (todosData[key] || []).slice()
+    const list = getTodoList(key)
     list[idx] = { ...list[idx], done: !list[idx].done }
-    todosData = { ...todosData, [key]: list }
+    setTodoList(key, list)
     saveTodos()
     renderAll()
     renderOverview()
@@ -132,24 +132,23 @@ overviewList.addEventListener('click', (e) => {
   }
 
   overviewPanel.classList.remove('open')
-  const [yy, mm, dd] = key.split('-').map(Number)
-  viewDate = new Date(yy, mm - 1, dd)
+  viewDate = dateFromKey(key)
   renderCalendar()
   const cellEl = document.querySelector(`.cal-cell[data-key="${key}"]`)
   openZoom(key, cellEl)
 })
 
-// 点击面板外部关闭
+// 点击面板外部关闭：每个面板配一个对应的触发按钮，点在两者之外就收起
+const dismissablePanels = [
+  [settingsPanel, settingsBtn],
+  [overviewPanel, overviewBtn],
+  [ymPicker, document.getElementById('ymBtn')]
+]
 document.addEventListener('click', (e) => {
-  if (!settingsPanel.contains(e.target) && e.target !== settingsBtn) {
-    settingsPanel.classList.remove('open')
-  }
-  if (!overviewPanel.contains(e.target) && e.target !== overviewBtn) {
-    overviewPanel.classList.remove('open')
-  }
-  const ymBtnEl = document.getElementById('ymBtn')
-  if (!ymPicker.contains(e.target) && e.target !== ymBtnEl) {
-    ymPicker.classList.remove('open')
+  for (const [panel, triggerBtn] of dismissablePanels) {
+    if (!panel.contains(e.target) && e.target !== triggerBtn) {
+      panel.classList.remove('open')
+    }
   }
 })
 
