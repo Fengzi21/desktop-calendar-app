@@ -40,6 +40,7 @@
 npm install
 npm start          # 开发模式
 npm run build:mac  # 打包 .app / .dmg（产物在 dist/）
+npm run build:win  # 打包 Windows 安装包（产物在 dist/）
 ```
 
 首次打开未签名的 `.app` 若被 macOS 拦截，右键"打开"选择信任即可。
@@ -88,6 +89,7 @@ npm run build:mac  # 打包 .app / .dmg（产物在 dist/）
 
 ## 已知限制
 
-- 仅做了 macOS 系统集成，未在 Windows / Linux 验证
+- 已支持 macOS / Windows 系统集成（后台运行、开机自启、托盘图标）；未做 Linux 适配
+- 未做代码签名，macOS 首次打开需右键"打开"信任，Windows 可能被 SmartScreen 拦一下，点"仍要运行"即可
 - 待办数据无云同步，仅存本机，换电脑需用"导出 / 导入"手动迁移
 - 重复待办是一次性批量生成未来实例，非无限周期规则，用完需再次生成
