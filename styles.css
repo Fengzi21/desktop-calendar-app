@@ -296,13 +296,41 @@ html, body {
 }
 .subtask-item {
   display: flex; align-items: flex-start; gap: 4px; opacity: 0.85;
-  font-size: 0.92em; line-height: 1.5;
+  font-size: 0.92em; line-height: 1.5; position: relative;
 }
+.subtask-item .drag {
+  cursor: grab; opacity: 0; flex-shrink: 0; padding: 1px 3px;
+  font-size: 10px; letter-spacing: -1px; touch-action: none;
+  position: relative; align-self: center;
+}
+.subtask-item .drag::before {
+  content: '';
+  position: absolute;
+  top: -6px; bottom: -6px; left: -6px; right: -1px;
+}
+.subtask-item:hover .drag { opacity: 0.35; }
+.subtask-item .drag:hover { opacity: 0.8 !important; }
+.subtask-item .drag:active { cursor: grabbing; }
+.subtask-item.dragging { opacity: 0.35; }
+.subtask-item.drag-over-top::before,
+.subtask-item.drag-over-bottom::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0;
+  height: 2px;
+  background: #5f8dff;
+  border-radius: 2px;
+}
+.subtask-item.drag-over-top::before { top: -2px; }
+.subtask-item.drag-over-bottom::after { bottom: -2px; }
 .subtask-item .chk { cursor: pointer; flex-shrink: 0; opacity: 0.55; }
 .subtask-item .chk:hover { opacity: 1; }
 .subtask-item .txt { flex: 1; word-break: break-all; cursor: text; }
 .subtask-item .txt:hover { text-decoration: underline dotted; }
 .subtask-item.done { opacity: 0.4; text-decoration: line-through; }
+.subtask-item.overdue { box-shadow: inset 2px 0 0 0 var(--color-holiday); padding-left: 4px; margin-left: -4px; }
+.subtask-item.overdue .txt { color: var(--color-holiday); opacity: 0.9; }
+.subtask-item.overdue .due-tag { color: var(--color-holiday); opacity: 0.9; }
 .subtask-item .del { opacity: 0; padding: 0 3px; flex-shrink: 0; }
 .subtask-item:hover .del { opacity: 0.6; }
 .subtask-item .del:hover { opacity: 1 !important; }

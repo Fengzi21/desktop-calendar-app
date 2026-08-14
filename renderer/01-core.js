@@ -140,6 +140,7 @@ function renderTitleSub() {
 }
 
 function buildSubtasksHtml(key, idx, subtasks) {
+  const todayKey = keyOf(new Date())
   return subtasks.map((s, sidx) => {
     const isEditingSub = editingSubItem && editingSubItem.key === key && editingSubItem.idx === idx && editingSubItem.sidx === sidx
     if (isEditingSub) {
@@ -149,10 +150,14 @@ function buildSubtasksHtml(key, idx, subtasks) {
         </div>
       `
     }
+    const overdue = !s.done && s.dueDate && s.dueDate < todayKey
+    const dueTag = s.dueDate ? `<span class="due-tag">${s.dueDate.slice(5)} 截止</span>` : ''
     return `
-      <div class="subtask-item ${s.done ? 'done' : ''}" data-key="${key}" data-idx="${idx}" data-sidx="${sidx}">
+      <div class="subtask-item ${s.done ? 'done' : ''} ${overdue ? 'overdue' : ''}" data-key="${key}" data-idx="${idx}" data-sidx="${sidx}">
+        <span class="drag sub-drag" title="拖动排序">⋮⋮</span>
         <span class="chk" data-action="sub-toggle">${s.done ? '●' : '○'}</span>
         <span class="txt" data-action="sub-edit">${esc(s.text)}</span>
+        ${dueTag}
         <span class="del" data-action="sub-delete">×</span>
       </div>
     `
