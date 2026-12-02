@@ -72,8 +72,7 @@ function moveTodo(srcKey, srcIdx, targetKey, todoUnderEl) {
     destList.splice(targetIdx, 0, moved)
     setTodoLists({ [srcKey]: sourceList, [targetKey]: destList })
   }
-  saveTodos()
-  renderAll()
+  saveAndRender()
 }
 
 // 子任务拖拽排序：只允许在同一条待办的子任务列表内部重新排序，不跨待办、不跨天
@@ -128,19 +127,15 @@ function onSubDragEnd(e) {
 }
 
 function moveSubtask(key, idx, srcSidx, destSidx) {
-  const list = getTodoList(key)
-  const todo = list[idx]
-  if (!todo) return
-  const subs = (todo.subtasks || []).slice()
-  const [moved] = subs.splice(srcSidx, 1)
-  if (!moved) return
-  let target = destSidx
-  if (srcSidx < target) target -= 1
-  subs.splice(target, 0, moved)
-  list[idx] = { ...todo, subtasks: subs }
-  setTodoList(key, list)
-  saveTodos()
-  renderAll()
+  updateSubtasks(key, idx, (subs) => {
+    const [moved] = subs.splice(srcSidx, 1)
+    if (!moved) return null
+    let target = destSidx
+    if (srcSidx < target) target -= 1
+    subs.splice(target, 0, moved)
+    return subs
+  })
+  saveAndRender()
 }
 
 document.addEventListener('pointerdown', (e) => {
@@ -262,32 +257,24 @@ document.getElementById('zoomTodos').addEventListener('contextmenu', handleTodoC
 // 颜色/截止日/删除这几项子任务和主待办通用，靠这两个小函数避免重复写两遍分支判断。
 function updateCtxTarget(patch) {
   if (!ctxTarget) return
-  const list = getTodoList(ctxTarget.key)
-  const todo = list[ctxTarget.idx]
-  if (!todo) return
   if (ctxTarget.subIdx != null) {
-    const subs = (todo.subtasks || []).slice()
-    if (!subs[ctxTarget.subIdx]) return
-    subs[ctxTarget.subIdx] = { ...subs[ctxTarget.subIdx], ...patch }
-    list[ctxTarget.idx] = { ...todo, subtasks: subs }
+    const sidx = ctxTarget.subIdx
+    updateSubtasks(ctxTarget.key, ctxTarget.idx, (subs) => {
+      if (!subs[sidx]) return null
+      subs[sidx] = { ...subs[sidx], ...patch }
+      return subs
+    })
   } else {
-    list[ctxTarget.idx] = { ...todo, ...patch }
+    updateTodo(ctxTarget.key, ctxTarget.idx, (todo) => ({ ...todo, ...patch }))
   }
-  setTodoList(ctxTarget.key, list)
 }
 function deleteCtxTarget() {
   if (!ctxTarget) return
-  const list = getTodoList(ctxTarget.key)
-  const todo = list[ctxTarget.idx]
-  if (!todo) return
   if (ctxTarget.subIdx != null) {
-    const subs = (todo.subtasks || []).slice()
-    subs.splice(ctxTarget.subIdx, 1)
-    list[ctxTarget.idx] = { ...todo, subtasks: subs }
+    updateSubtasks(ctxTarget.key, ctxTarget.idx, (subs) => { subs.splice(ctxTarget.subIdx, 1); return subs })
   } else {
-    list.splice(ctxTarget.idx, 1)
+    removeTodo(ctxTarget.key, ctxTarget.idx)
   }
-  setTodoList(ctxTarget.key, list)
 }
 
 document.addEventListener('click', (e) => {
@@ -298,7 +285,7 @@ todoCtxMenu.querySelectorAll('.ctx-color').forEach((el) => {
   el.onclick = () => {
     if (!ctxTarget) return
     updateCtxTarget({ color: el.dataset.color || null })
-    saveTodos(); renderAll()
+    saveAndRender()
     closeCtxMenu()
   }
 })
@@ -350,7 +337,7 @@ ctxMoveDate.onchange = () => {
 ctxDueDate.onchange = () => {
   if (!ctxTarget) return
   updateCtxTarget({ dueDate: ctxDueDate.value || null })
-  saveTodos(); renderAll()
+  saveAndRender()
   closeCtxMenu()
 }
 
@@ -358,7 +345,7 @@ ctxClearDueBtn.onclick = () => {
   if (!ctxTarget) return
   updateCtxTarget({ dueDate: null })
   ctxDueDate.value = ''
-  saveTodos(); renderAll()
+  saveAndRender()
   closeCtxMenu()
 }
 
@@ -410,15 +397,14 @@ document.getElementById('ctxRepeatGenerateBtn').onclick = () => {
   const merged = { ...todosData }
   for (const k in additions) merged[k] = [...(merged[k] || []), ...additions[k]]
   todosData = merged
-  saveTodos()
-  renderAll()
+  saveAndRender()
   closeCtxMenu()
 }
 
 document.getElementById('ctxDeleteBtn').onclick = () => {
   if (!ctxTarget) return
   deleteCtxTarget()
-  saveTodos(); renderAll()
+  saveAndRender()
   closeCtxMenu()
 }
 document.getElementById('ctxCancelBtn').onclick = closeCtxMenu
@@ -549,12 +535,9 @@ document.addEventListener('keydown', (e) => {
 
 zoomAddInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && zoomAddInput.value.trim() && zoomKey) {
-    const list = getTodoList(zoomKey)
-    list.push({ id: genId(), text: zoomAddInput.value.trim(), done: false })
-    setTodoList(zoomKey, list)
+    addTodo(zoomKey, zoomAddInput.value)
     zoomAddInput.value = ''
-    saveTodos()
-    renderAll()
+    saveAndRender()
   } else if (e.key === 'Escape') {
     zoomAddInput.blur()
   }

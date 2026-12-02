@@ -42,8 +42,7 @@ document.getElementById('importTodosBtn').onclick = async () => {
     if (list) merged[key] = list
   }
   todosData = merged
-  saveTodos()
-  renderAll()
+  saveAndRender()
   importExportHint.textContent = skipped
     ? `导入完成：新增 ${added} 条，忽略重复 ${skipped} 条`
     : `导入完成，新增 ${added} 条待办`
@@ -182,21 +181,12 @@ overviewList.addEventListener('click', (e) => {
   const subIdx = itemEl.dataset.subIdx != null ? parseInt(itemEl.dataset.subIdx, 10) : null
 
   if (e.target.closest('[data-action="toggle"]')) {
-    const list = getTodoList(key)
     if (subIdx != null) {
-      const todo = list[idx]
-      const subs = (todo.subtasks || []).slice()
-      if (subs[subIdx]) {
-        subs[subIdx] = { ...subs[subIdx], done: !subs[subIdx].done }
-        list[idx] = syncParentDoneFromSubtasks({ ...todo, subtasks: subs })
-      }
+      updateSubtasks(key, idx, (subs) => { if (subs[subIdx]) subs[subIdx] = { ...subs[subIdx], done: !subs[subIdx].done }; return subs }, true)
     } else {
-      list[idx] = toggleTodo(list[idx])
+      updateTodo(key, idx, toggleTodo)
     }
-    setTodoList(key, list)
-    saveTodos()
-    renderAll()
-    renderOverview()
+    saveAndRender()
     return
   }
 

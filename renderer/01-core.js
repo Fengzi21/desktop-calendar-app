@@ -105,6 +105,52 @@ const saveTodos = debounce(() => {
   window.api.setTodos(todosData)
 }, 300)
 
+// ===================== 待办数据的通用操作 =====================
+// 下面几个函数把「取列表 / 改某条待办 / 改子任务 / 写回 / 保存刷新」这些
+// 散落在各处的样板代码收拢起来，减少重复、方便后续维护。
+
+// 写操作后的统一收尾：保存到磁盘并刷新界面。
+function saveAndRender() {
+  saveTodos()
+  renderAll()
+}
+
+// 新增一条待办到指定日期。
+function addTodo(key, text) {
+  const list = getTodoList(key)
+  list.push({ id: genId(), text: String(text).trim(), done: false })
+  setTodoList(key, list)
+}
+
+// 修改某条待办：fn 接收该待办的副本并返回新的待办（返回 null 表示放弃修改）。
+function updateTodo(key, idx, fn) {
+  const list = getTodoList(key)
+  const todo = list[idx]
+  if (!todo) return
+  const next = fn({ ...todo })
+  if (next == null) return
+  list[idx] = next
+  setTodoList(key, list)
+}
+
+// 修改某条待办的子任务：fn 接收子任务副本数组并返回新的子任务数组。
+// syncParentDone 为 true 时，改完后按子任务重新派生父任务的完成状态。
+function updateSubtasks(key, idx, fn, syncParentDone = false) {
+  updateTodo(key, idx, (todo) => {
+    const subs = fn((todo.subtasks || []).slice())
+    if (subs == null) return null
+    const next = { ...todo, subtasks: subs }
+    return syncParentDone ? syncParentDoneFromSubtasks(next) : next
+  })
+}
+
+// 删除某条待办。
+function removeTodo(key, idx) {
+  const list = getTodoList(key)
+  list.splice(idx, 1)
+  setTodoList(key, list)
+}
+
 let viewDate = new Date()
 let todosData = {}
 let holidaysData = {}
@@ -326,12 +372,9 @@ function renderCalendar() {
       input.focus()
       input.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && e.target.value.trim()) {
-          const list = getTodoList(addingKey)
-          list.push({ id: genId(), text: e.target.value.trim(), done: false })
-          setTodoList(addingKey, list)
+          addTodo(addingKey, e.target.value)
           addingKey = null
-          saveTodos()
-          renderAll()
+          saveAndRender()
         } else if (e.key === 'Escape') {
           addingKey = null
           renderAll()
@@ -366,12 +409,9 @@ function wireEditInput(container) {
   const commit = () => {
     const { key, idx } = editingItem
     const val = editInput.value.trim()
-    const list = getTodoList(key)
-    if (val) list[idx] = { ...list[idx], text: val }
-    setTodoList(key, list)
+    if (val) updateTodo(key, idx, (todo) => ({ ...todo, text: val }))
     editingItem = null
-    saveTodos()
-    renderAll()
+    saveAndRender()
   }
   editInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { commit() }
@@ -389,16 +429,9 @@ function wireSubtaskEditInput(container) {
   const commit = () => {
     const { key, idx, sidx } = editingSubItem
     const val = editInput.value.trim()
-    const list = getTodoList(key)
-    const todo = { ...list[idx] }
-    const subs = (todo.subtasks || []).slice()
-    if (val) subs[sidx] = { ...subs[sidx], text: val }
-    todo.subtasks = subs
-    list[idx] = todo
-    setTodoList(key, list)
+    if (val) updateSubtasks(key, idx, (subs) => { subs[sidx] = { ...subs[sidx], text: val }; return subs })
     editingSubItem = null
-    saveTodos()
-    renderAll()
+    saveAndRender()
   }
   editInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { commit() }
@@ -419,16 +452,9 @@ function wireSubtaskAddInputs(container) {
     if (e.key === 'Enter' && e.target.value.trim()) {
       const key = input.dataset.key
       const idx = parseInt(input.dataset.idx, 10)
-      const list = getTodoList(key)
-      const todo = { ...list[idx] }
-      const subs = (todo.subtasks || []).slice()
-      subs.push({ text: e.target.value.trim(), done: false })
-      todo.subtasks = subs
-      list[idx] = syncParentDoneFromSubtasks(todo)
-      setTodoList(key, list)
-      saveTodos()
+      updateSubtasks(key, idx, (subs) => { subs.push({ text: e.target.value.trim(), done: false }); return subs }, true)
       addingSubtaskFor = null // 加完就收起输入框，不再常驻显示
-      renderAll()
+      saveAndRender()
     } else if (e.key === 'Escape') {
       addingSubtaskFor = null
       renderAll()
@@ -465,21 +491,12 @@ function handleTodoAreaClick(e) {
     const idx = parseInt(subEl.dataset.idx, 10)
     const sidx = parseInt(subEl.dataset.sidx, 10)
     const action = e.target.dataset.action
-    const list = getTodoList(key)
-    const todo = { ...list[idx] }
-    const subs = (todo.subtasks || []).slice()
     if (action === 'sub-toggle') {
-      subs[sidx] = { ...subs[sidx], done: !subs[sidx].done }
-      todo.subtasks = subs
-      list[idx] = syncParentDoneFromSubtasks(todo)
-      setTodoList(key, list)
-      saveTodos(); renderAll()
+      updateSubtasks(key, idx, (subs) => { subs[sidx] = { ...subs[sidx], done: !subs[sidx].done }; return subs }, true)
+      saveAndRender()
     } else if (action === 'sub-delete') {
-      subs.splice(sidx, 1)
-      todo.subtasks = subs
-      list[idx] = todo
-      setTodoList(key, list)
-      saveTodos(); renderAll()
+      updateSubtasks(key, idx, (subs) => { subs.splice(sidx, 1); return subs })
+      saveAndRender()
     } else if (action === 'sub-edit') {
       editingSubItem = { key, idx, sidx }
       renderAll()
@@ -492,20 +509,17 @@ function handleTodoAreaClick(e) {
     const key = todoEl.dataset.key
     const idx = parseInt(todoEl.dataset.idx, 10)
     const action = e.target.dataset.action
-    const list = getTodoList(key)
     if (action === 'toggle') {
-      list[idx] = toggleTodo(list[idx])
-      setTodoList(key, list)
-      saveTodos(); renderAll()
+      updateTodo(key, idx, toggleTodo)
+      saveAndRender()
     } else if (action === 'delete') {
-      list.splice(idx, 1)
-      setTodoList(key, list)
-      saveTodos(); renderAll()
+      removeTodo(key, idx)
+      saveAndRender()
     } else if (action === 'edit') {
       editingItem = { key, idx }
       renderAll()
     } else if (action === 'expand') {
-      const todo = list[idx]
+      const todo = (todosData[key] || [])[idx]
       const expandKey = (todo && todo.id) || `${key}:${idx}`
       if (expandedTodos.has(expandKey)) expandedTodos.delete(expandKey)
       else expandedTodos.add(expandKey)
