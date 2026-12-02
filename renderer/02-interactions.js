@@ -246,7 +246,7 @@ function handleTodoContextMenu(e) {
   ctxMoveDate.value = ctxTarget.key
   document.getElementById('ctxMoveLabel').textContent = '移动到'
   const t = (todosData[ctxTarget.key] || [])[ctxTarget.idx]
-  ctxDueDate.value = (t && t.dueDate) || ''
+  ctxDueDate.value = getEffectiveDueDate(t) || ''
   document.getElementById('ctxRepeatSelect').value = 'none'
   document.getElementById('ctxRepeatCustomRow').style.display = 'none'
   document.getElementById('ctxRepeatCountRow').style.display = 'none'

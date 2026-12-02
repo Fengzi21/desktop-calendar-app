@@ -449,6 +449,7 @@ html, body {
 .overview-item.overdue .overview-date { color: var(--color-holiday); opacity: 0.9; }
 .overview-item.done { opacity: 0.4; }
 .overview-item.done .overview-text { text-decoration: line-through; }
+.overview-item.overview-sub { padding-left: 24px; }
 .settings-panel h4 { margin: 14px 0 8px; font-size: 11px; opacity: 0.55; font-weight: 600; letter-spacing: 0.5px; }
 .settings-panel h4:first-child { margin-top: 0; }
 .settings-panel .row { margin-bottom: 10px; }

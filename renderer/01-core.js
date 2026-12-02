@@ -18,6 +18,61 @@ function dateFromKey(key) {
   return new Date(y, m - 1, d)
 }
 
+// 取所有「未勾选」子任务中最晚的截止日（没有则返回 null）。
+// 已勾选的子任务视为已完成，其截止日不再影响父任务的截止日。
+function getLatestSubDueDate(todo) {
+  let latest = null
+  const subs = (todo && todo.subtasks) || []
+  for (const s of subs) {
+    if (s && !s.done && s.dueDate && (!latest || s.dueDate > latest)) latest = s.dueDate
+  }
+  return latest
+}
+
+// 计算一条待办的「有效截止日」：手动截止日与未勾选子任务中最晚的截止日，取较晚者。
+// 这样手动设置的截止日优先，但子任务设置更晚的截止日时父任务会自动推进；
+// 勾选子任务后该子任务退出计算，父任务会回落到剩余截止日中较晚的那个。
+function getEffectiveDueDate(todo) {
+  const manual = todo && todo.dueDate
+  const latest = getLatestSubDueDate(todo)
+  if (manual && latest) return manual > latest ? manual : latest
+  return manual || latest
+}
+
+// 有子任务时，父任务的完成状态由子任务派生：所有子任务都勾选才勾选。
+// 返回派生后的新对象；无子任务时原样返回。同时清除子任务快照（子任务已单独变化）。
+function syncParentDoneFromSubtasks(todo) {
+  const subs = todo.subtasks || []
+  if (!subs.length) return todo
+  const allDone = subs.every((s) => !!s.done)
+  const next = { ...todo }
+  delete next.subDoneSnapshot
+  if (next.done === allDone) return next
+  next.done = allDone
+  return next
+}
+
+// 翻转一条待办的完成状态：
+// 勾选时记录子任务快照并把所有子任务勾选；
+// 取消勾选时先按快照恢复子任务，再按子任务重新派生父任务状态。返回新的 todo 对象。
+function toggleTodo(todo) {
+  const nextDone = !todo.done
+  const subs = (todo.subtasks || []).slice()
+  const next = { ...todo, done: nextDone }
+  if (nextDone) {
+    if (subs.length) {
+      next.subDoneSnapshot = subs.map((s) => !!s.done)
+      next.subtasks = subs.map((s) => ({ ...s, done: true }))
+    }
+    return next
+  }
+  if (todo.subDoneSnapshot) {
+    next.subtasks = subs.map((s, i) => ({ ...s, done: !!todo.subDoneSnapshot[i] }))
+    delete next.subDoneSnapshot
+  }
+  return syncParentDoneFromSubtasks(next)
+}
+
 // 待办数据的统一读写：取某天的列表（返回一份可安全修改的拷贝），
 // 以及把某天（或多天，用于跨天移动）的列表写回 todosData。
 // 这两个小函数替代了原本在增删改/拖拽/右键菜单等十几处重复的
@@ -178,9 +233,11 @@ function buildTodosHtml(key) {
       `
     }
     const colorStyle = t.color ? ` style="color:${t.color}"` : ''
-    // 有设置截止日的，以截止日判断是否过期；没设置的，退回用所在格子的日期兜底判断
-    const overdue = !t.done && (t.dueDate ? t.dueDate < todayKey : isPastDay)
-    const dueTag = t.dueDate ? `<span class="due-tag">${t.dueDate.slice(5)} 截止</span>` : ''
+    // 有设置截止日的，以截止日判断是否过期；没设置的，退回用所在格子的日期兜底判断。
+    // 截止日跟随子任务中最晚的日期（getEffectiveDueDate），手动设置的优先。
+    const dueDate = getEffectiveDueDate(t)
+    const overdue = !t.done && (dueDate ? dueDate < todayKey : isPastDay)
+    const dueTag = dueDate ? `<span class="due-tag">${dueDate.slice(5)} 截止</span>` : ''
 
     const subtasks = t.subtasks || []
     const subDoneCount = subtasks.filter((s) => s.done).length
@@ -367,7 +424,7 @@ function wireSubtaskAddInputs(container) {
       const subs = (todo.subtasks || []).slice()
       subs.push({ text: e.target.value.trim(), done: false })
       todo.subtasks = subs
-      list[idx] = todo
+      list[idx] = syncParentDoneFromSubtasks(todo)
       setTodoList(key, list)
       saveTodos()
       addingSubtaskFor = null // 加完就收起输入框，不再常驻显示
@@ -414,7 +471,7 @@ function handleTodoAreaClick(e) {
     if (action === 'sub-toggle') {
       subs[sidx] = { ...subs[sidx], done: !subs[sidx].done }
       todo.subtasks = subs
-      list[idx] = todo
+      list[idx] = syncParentDoneFromSubtasks(todo)
       setTodoList(key, list)
       saveTodos(); renderAll()
     } else if (action === 'sub-delete') {
@@ -437,7 +494,7 @@ function handleTodoAreaClick(e) {
     const action = e.target.dataset.action
     const list = getTodoList(key)
     if (action === 'toggle') {
-      list[idx] = { ...list[idx], done: !list[idx].done }
+      list[idx] = toggleTodo(list[idx])
       setTodoList(key, list)
       saveTodos(); renderAll()
     } else if (action === 'delete') {
